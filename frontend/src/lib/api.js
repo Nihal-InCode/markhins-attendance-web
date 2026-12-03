@@ -62,7 +62,9 @@ export async function apiRequest(endpoint, options = {}) {
         return data.data !== undefined ? data.data : data;
     } catch (error) {
         // Handle Network Errors
-        playSound('error');
+        // Login pages provide their own, more specific feedback. Playing here as
+        // well caused two error sounds for every failed login attempt.
+        if (endpoint !== '/login') playSound('error');
         if (error.name === 'TypeError' && error.message === 'Failed to fetch') {
             console.error(`[API Network Error] ${endpoint}: Could not connect to ${BASE_URL}`);
             throw new Error(`Network error. Ensure you are on the same WiFi as the server (${BASE_URL}) or the server is running.`);

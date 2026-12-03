@@ -70,6 +70,7 @@ export default function LoginPage() {
     const nameInputRef = useRef(null);
     const wrapperRef = useRef(null);
     const searchTimeoutRef = useRef(null);
+    const loginInFlightRef = useRef(false);
 
     const isGuestLogin = username.trim().toLowerCase() === "guest";
 
@@ -154,6 +155,7 @@ export default function LoginPage() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (loginInFlightRef.current) return;
         setError("");
 
         if (isGuestLogin && !guestName.trim()) {
@@ -161,6 +163,7 @@ export default function LoginPage() {
             return;
         }
 
+        loginInFlightRef.current = true;
         setLoading(true);
         showLoader("Verifying credentials...");
 
@@ -184,18 +187,21 @@ export default function LoginPage() {
                 setError(err.message || "Login failed. Please check your credentials.");
             }
         } finally {
+            loginInFlightRef.current = false;
             setLoading(false);
             hideLoader();
         }
     };
 
     const handlePasskeyLogin = async () => {
+        if (loginInFlightRef.current) return;
         setError("");
         if (!isWebAuthnSupported()) {
             setError("Your browser does not support passkeys. Please use username and password.");
             return;
         }
 
+        loginInFlightRef.current = true;
         setPasskeyLoading(true);
         showLoader("Waiting for biometric...");
 
@@ -233,6 +239,7 @@ export default function LoginPage() {
                 setError(err.message || "Passkey login failed. Try username and password instead.");
             }
         } finally {
+            loginInFlightRef.current = false;
             setPasskeyLoading(false);
             hideLoader();
         }

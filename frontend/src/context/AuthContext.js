@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { validateToken as validateTokenApi, startActivityTracker, logoutApi } from "@/lib/api";
 
@@ -8,6 +8,8 @@ const AuthContext = createContext();
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    const loginInProgressRef = useRef(false);
+    const authCheckIdRef = useRef(0);
     const router = useRouter();
     const pathname = usePathname();
 
@@ -15,9 +17,11 @@ export function AuthProvider({ children }) {
      * Logical check for authenticated status and valid token
      */
     const checkAuth = useCallback(async () => {
+        const checkId = ++authCheckIdRef.current;
         const token = localStorage.getItem("token");
 
         if (!token) {
+            if (loginInProgressRef.current) return;
             setUser(null);
             setLoading(false);
             if (pathname !== "/login") {
@@ -29,6 +33,9 @@ export function AuthProvider({ children }) {
         try {
             // Validate the stored token with the backend
             const response = await validateTokenApi();
+            // Ignore stale checks that finished after a login/logout or a newer check.
+            if (checkId !== authCheckIdRef.current) return;
+            if (loginInProgressRef.current) return;
             if (response.success) {
                 setUser(response.user || { name: 'Teacher' });
             } else {
@@ -37,6 +44,7 @@ export function AuthProvider({ children }) {
                 if (pathname !== "/login") router.push("/login");
             }
         } catch (err) {
+            if (checkId !== authCheckIdRef.current || loginInProgressRef.current) return;
             console.error("[Auth Check Error]", err);
             // If it's a network error, we might want to keep the session for offline use
             // but if it's a 401 (handled in apiRequest), the token is already removed.
@@ -44,7 +52,9 @@ export function AuthProvider({ children }) {
                 router.push("/login");
             }
         } finally {
-            setLoading(false);
+            if (checkId === authCheckIdRef.current && !loginInProgressRef.current) {
+                setLoading(false);
+            }
         }
     }, [pathname, router]);
 
@@ -62,8 +72,11 @@ export function AuthProvider({ children }) {
      * Enhanced login to handle token storage and state update
      */
     const login = (token, userData) => {
+        loginInProgressRef.current = true;
+        authCheckIdRef.current += 1;
         localStorage.setItem("token", token);
         setUser(userData || { name: 'Teacher' });
+        setLoading(false);
         // Show branded intro before going home
         sessionStorage.setItem("showIntro", "1");
         router.push("/login-transition");
@@ -73,6 +86,8 @@ export function AuthProvider({ children }) {
      * Logout clears storage and redirects
      */
     const logout = () => {
+        loginInProgressRef.current = false;
+        authCheckIdRef.current += 1;
         logoutApi().catch(() => {});
         localStorage.removeItem("token");
         setUser(null);
