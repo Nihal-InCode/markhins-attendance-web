@@ -10,13 +10,13 @@ export default function manifest() {
         theme_color: '#0a7770',
         icons: [
             {
-                src: '/markhins-splash-192-v5.png',
+                src: '/markhins-splash-192-v6.png',
                 sizes: '192x192',
                 type: 'image/png',
                 purpose: 'any',
             },
             {
-                src: '/markhins-splash-512-v5.png',
+                src: '/markhins-splash-512-v6.png',
                 sizes: '512x512',
                 type: 'image/png',
                 purpose: 'any',
