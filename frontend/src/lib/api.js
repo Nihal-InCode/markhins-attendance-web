@@ -11,7 +11,6 @@ if (!BASE_URL) {
  * Generic API request handler with error handling and debug logging.
  */
 export async function apiRequest(endpoint, options = {}) {
-    const { silent = false, ...requestOptions } = options;
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
 
     const headers = {
@@ -30,7 +29,7 @@ export async function apiRequest(endpoint, options = {}) {
 
     try {
         const response = await fetch(`${BASE_URL}${endpoint}`, {
-            ...requestOptions,
+            ...options,
             headers,
         });
 
@@ -65,7 +64,7 @@ export async function apiRequest(endpoint, options = {}) {
         // Handle Network Errors
         // Login pages provide their own, more specific feedback. Playing here as
         // well caused two error sounds for every failed login attempt.
-        if (!silent && endpoint !== '/login') playSound('error');
+        if (endpoint !== '/login') playSound('error');
         if (error.name === 'TypeError' && error.message === 'Failed to fetch') {
             console.error(`[API Network Error] ${endpoint}: Could not connect to ${BASE_URL}`);
             throw new Error(`Network error. Ensure you are on the same WiFi as the server (${BASE_URL}) or the server is running.`);
@@ -579,7 +578,7 @@ export const savePushSubscription = (subscription, phone = '') => apiRequest('/a
     body: JSON.stringify({ subscription, phone, userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '' }),
 });
 export const getPushSetting = () => apiRequest('/admin/push-setting');
-export const getBellSchedule = () => apiRequest('/api/bell-schedule', { silent: true });
+export const getBellSchedule = () => apiRequest('/api/bell-schedule');
 export const updatePushSetting = (data) => apiRequest('/admin/push-setting', {
     method: 'POST',
     body: JSON.stringify(data),

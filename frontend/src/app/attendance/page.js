@@ -332,8 +332,7 @@ export default function AttendancePage() {
     }, [router]);
 
     async function fetchStudents(classId, editParams = null, subjectId = null, date = null) {
-        setLoading(true);
-        setError("");
+        showLoader("Loading students...");
         try {
             const data = await getStudents(classId, subjectId, date);
             setStudents(data);
@@ -376,6 +375,7 @@ export default function AttendancePage() {
             setError("Failed to load students. Please try again.");
         } finally {
             setLoading(false);
+            hideLoader();
         }
     }
 

@@ -59,7 +59,7 @@ export default function LoginTransitionPage() {
             style={{
                 position: "fixed",
                 inset: 0,
-                background: "linear-gradient(140deg, #081d2b 0%, #0d3b46 55%, #0f766e 100%)",
+                background: "#000",
                 zIndex: 9999,
                 display: "flex",
                 alignItems: "center",
@@ -128,7 +128,7 @@ export default function LoginTransitionPage() {
                             <div style={{
                                 width: 100, height: 100,
                                 borderRadius: "50%",
-                                background: "rgba(255,255,255,0.12)",
+                                background: "rgba(0,0,0,0.6)",
                                 backdropFilter: "blur(12px)",
                                 display: "flex", alignItems: "center", justifyContent: "center",
                                 position: "relative", zIndex: 1,
