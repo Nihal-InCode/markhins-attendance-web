@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { validateToken as validateTokenApi, startActivityTracker, logoutApi } from "@/lib/api";
+import PencilLoader from "@/components/PencilLoader";
 
 const AuthContext = createContext();
 
@@ -98,9 +99,7 @@ export function AuthProvider({ children }) {
         <AuthContext.Provider value={{ user, login, logout, loading, checkAuth }}>
             {/* Show nothing while loading the initial auth state to prevent flickering */}
             {loading ? (
-                <div className="flex items-center justify-center min-h-screen">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-                </div>
+                <PencilLoader text="Loading your workspace..." />
             ) : (
                 children
             )}

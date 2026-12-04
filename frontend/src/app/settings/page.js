@@ -51,6 +51,7 @@ import {
 import { useLoading } from "@/context/LoadingContext";
 import { playSound } from '@/lib/sound';
 import PencilLoader from "@/components/PencilLoader";
+import ContentSkeleton from "@/components/ContentSkeleton";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const PERIODS = ["P1", "P2", "P3", "P4", "P5", "P6", "P7"];
@@ -1014,31 +1015,32 @@ export default function SettingsPage() {
     if (loading) return <PencilLoader />;
 
     return (
-        <div className="min-h-screen bg-white/90 px-4 py-6 font-sans sm:px-6" style={{ backgroundColor: 'rgba(55, 151, 169, 0.04)' }}>
-            <div className="mx-auto max-w-5xl space-y-6">
+        <div className="min-h-screen bg-slate-50 px-4 py-6 font-sans sm:px-6 sm:py-8">
+            <div className="mx-auto max-w-7xl space-y-7">
 
                 {/* Header */}
-                <div className="rounded-3xl p-6 sm:p-8" style={{ background: 'linear-gradient(135deg, #082231 0%, #0a505c 100%)' }}>
-                    <div className="flex items-center justify-between">
+                <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
+                    <div className="flex flex-col gap-6 bg-gradient-to-r from-slate-950 via-slate-900 to-teal-950 px-6 py-7 sm:flex-row sm:items-center sm:justify-between sm:px-9 sm:py-8">
                         <div>
-                            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#5eead4]">Administration</p>
-                            <h1 className="mt-2 text-2xl font-black text-white sm:text-3xl">Settings</h1>
-                            <p className="mt-2 text-sm text-white/60">Manage teachers, timetable & system</p>
+                            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-teal-300">Administration · Control centre</p>
+                            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Settings</h1>
+                            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">Manage access, attendance, communications and system behaviour from one place.</p>
                         </div>
-                        <button onClick={() => router.push("/")} className="rounded-2xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-bold text-white hover:bg-white/20 transition-all">
+                        <button onClick={() => router.push("/")} className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15 sm:self-auto">
+                            <span aria-hidden="true">←</span>
                             Dashboard
                         </button>
                     </div>
-                </div>
 
                 {/* Tabs */}
-                <div className="flex gap-2 overflow-x-auto pb-2">
-                    {TABS.map(tab => (
-                        <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                            className={`flex items-center gap-2 whitespace-nowrap rounded-2xl px-5 py-3 text-sm font-bold transition-all ${activeTab === tab.id ? 'bg-[#0d9488] text-white shadow-lg shadow-[#0d9488]/20' : 'bg-white text-gray-500 border border-gray-100 hover:bg-gray-50'}`}>
-                            <span>{tab.icon}</span> {tab.label}
-                        </button>
-                    ))}
+                    <nav aria-label="Settings categories" className="flex gap-1.5 overflow-x-auto border-t border-slate-200 bg-white p-2 sm:p-3">
+                        {TABS.map((tab, index) => (
+                            <button key={tab.id} onClick={() => setActiveTab(tab.id)} aria-current={activeTab === tab.id ? "page" : undefined}
+                                className={`flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition sm:px-4 ${activeTab === tab.id ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950'}`}>
+                                <span className="text-[11px] font-bold opacity-75">0{index + 1}</span><span>{tab.label}</span>
+                            </button>
+                        ))}
+                    </nav>
                 </div>
 
                 {/* Messages */}
@@ -1050,14 +1052,14 @@ export default function SettingsPage() {
                     <div className="space-y-6">
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                             {[
-                                { label: "Students", value: systemInfo?.totalStudents, color: "teal" },
-                                { label: "Teachers", value: systemInfo?.totalTeachers, color: "slate" },
-                                { label: "Periods", value: systemInfo?.totalClasses, color: "cyan" },
-                                { label: "Uptime", value: systemInfo?.serverUptime, color: "emerald" },
+                                { label: "Students", value: systemInfo?.totalStudents, tile: "border-teal-100 bg-teal-50/60", valueStyle: "text-teal-900" },
+                                { label: "Teachers", value: systemInfo?.totalTeachers, tile: "border-slate-200 bg-white", valueStyle: "text-slate-900" },
+                                { label: "Periods", value: systemInfo?.totalClasses, tile: "border-cyan-100 bg-cyan-50/60", valueStyle: "text-cyan-900" },
+                                { label: "Uptime", value: systemInfo?.serverUptime, tile: "border-emerald-100 bg-emerald-50/60", valueStyle: "text-emerald-900" },
                             ].map(s => (
-                                <div key={s.label} className={`rounded-2xl border border-${s.color}-100 bg-${s.color}-50/50 p-5`}>
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{s.label}</p>
-                                    <p className={`mt-2 text-2xl font-black text-${s.color}-900`}>{s.value || "—"}</p>
+                                <div key={s.label} className={`rounded-2xl border p-5 shadow-sm ${s.tile}`}>
+                                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">{s.label}</p>
+                                    <p className={`mt-2 text-2xl font-extrabold tracking-tight ${s.valueStyle}`}>{s.value || "—"}</p>
                                 </div>
                             ))}
                         </div>
@@ -1745,7 +1747,7 @@ export default function SettingsPage() {
 
                 {/* System Tab */}
                 {activeTab === "system" && (
-                    <div className="space-y-6">
+                    <div className="grid gap-5 xl:grid-cols-2">
                         {/* Namaz Monitor */}
                         <div className="rounded-3xl border border-gray-100 bg-white p-6">
                             <div className="flex items-center justify-between mb-5">
@@ -2477,7 +2479,7 @@ export default function SettingsPage() {
                             </div>
                             <div className="mt-5 max-h-[350px] overflow-y-auto space-y-2">
                                 {viewersModal.loading ? (
-                                    <div className="py-12 flex justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0d9488] border-t-transparent" /></div>
+                                    <ContentSkeleton rows={3} />
                                 ) : (
                                     viewersModal.list.map(v => (
                                         <div key={v.id} className="flex items-center justify-between rounded-xl bg-gray-50 border border-gray-100 p-4">

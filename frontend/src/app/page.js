@@ -65,6 +65,7 @@ import {
 } from "@/lib/api";
 import { useLoading } from "@/context/LoadingContext";
 import PencilLoader from "@/components/PencilLoader";
+import ContentSkeleton from "@/components/ContentSkeleton";
 import VolumeToggle from "@/components/VolumeToggle";
 import TeacherQrScannerModal from "@/components/TeacherQrScannerModal";
 import LibraryPanel from "@/components/LibraryPanel";
@@ -6230,9 +6231,7 @@ export default function DashboardPage() {
                         </div>
 
                     {loadingNamaz ? (
-                      <div className="flex justify-center p-16">
-                        <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-teal-500 border-t-transparent" />
-                      </div>
+                      <ContentSkeleton variant="cards" rows={5} />
                     ) : (
                       <>
                         {/* TODAY'S 5 NAMAZ CARDS */}
@@ -7148,9 +7147,7 @@ export default function DashboardPage() {
                     )}
 
                     {loadingEvents ? (
-                      <div className="flex justify-center p-12">
-                        <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-blue-600 border-t-transparent" />
-                      </div>
+                      <ContentSkeleton rows={4} />
                     ) : eventAttendance && eventAttendance.length > 0 ? (
                       (() => {
                         const flatEvents = [];
@@ -7308,7 +7305,7 @@ export default function DashboardPage() {
                       </div>
 
                       {loadingClassAverages ? (
-                        <div className="flex justify-center p-12"><div className="animate-spin rounded-full h-10 w-10 border-[3px] border-[#1e3a8a] border-t-transparent shadow-sm"></div></div>
+                        <ContentSkeleton variant="cards" rows={3} />
                       ) : Array.isArray(classAverages) && classAverages.length > 0 ? (
                         <div className="space-y-4">
                           {(() => {
@@ -7544,7 +7541,7 @@ export default function DashboardPage() {
                       )}
 
                       {loadingAbsentees ? (
-                        <div className="flex justify-center p-12"><div className="animate-spin rounded-full h-10 w-10 border-[3px] border-[#1e3a8a] border-t-transparent shadow-sm"></div></div>
+                        <ContentSkeleton rows={5} />
                       ) : Array.isArray(absenteeReport) && absenteeReport.length > 0 ? (
                         <div className="rounded-[1.5rem] border border-gray-100 bg-white shadow-sm overflow-hidden">
                           <div className="px-5 py-3 bg-gray-50/70 border-b border-gray-100 flex justify-between items-center">
@@ -7628,7 +7625,7 @@ export default function DashboardPage() {
                       </div>
 
                       {loadingExtra ? (
-                        <div className="flex justify-center p-12"><div className="animate-spin rounded-full h-8 w-8 border-[3px] border-amber-400 border-t-transparent"></div></div>
+                        <ContentSkeleton rows={3} />
                       ) : Array.isArray(extraClassesReport) && extraClassesReport.length > 0 ? (
                         (() => {
                           const grouped = {};
@@ -8898,9 +8895,7 @@ export default function DashboardPage() {
 
                           {/* Faculty & Staff Attendance Cards / Table View */}
                           {loadingTeacherAtt ? (
-                            <div className="flex justify-center p-16">
-                              <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-indigo-600 border-t-transparent" />
-                            </div>
+                            <ContentSkeleton rows={4} />
                           ) : (
                             (() => {
                               if (filtered.length === 0) {
@@ -9145,7 +9140,7 @@ export default function DashboardPage() {
                       </div>
 
                       {loadingFeature && !dailyReportData ? (
-                        <div className="flex justify-center p-12"><div className="animate-spin rounded-full h-10 w-10 border-[3px] border-blue-600 border-t-transparent shadow-sm"></div></div>
+                        <ContentSkeleton variant="cards" rows={3} />
                       ) : Array.isArray(dailyReportData) && dailyReportData.length > 0 ? (
                         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                           {dailyReportData.map((item, idx) => (
@@ -9755,7 +9750,7 @@ export default function DashboardPage() {
                   <div className="space-y-4">
                     <div className="rounded-[2rem] border border-gray-100 bg-white shadow-sm overflow-hidden">
                       {loadingPermissions ? (
-                        <div className="flex justify-center p-12"><div className="h-10 w-10 animate-spin rounded-full border-[3px] border-teal-500 border-t-transparent" /></div>
+                        <ContentSkeleton rows={4} />
                       ) : permissionRecords.length === 0 ? (
                         <div className="p-12 text-center text-xs font-black uppercase tracking-widest text-gray-400">No active records found.</div>
                       ) : (
@@ -10464,7 +10459,7 @@ export default function DashboardPage() {
                   )}
 
                   {loadingSyllabus ? (
-                    <div className="py-20 text-center"><div className="h-10 w-10 mx-auto animate-spin rounded-full border-2 border-[#0d9488] border-t-transparent" /></div>
+                    <ContentSkeleton variant="cards" rows={3} />
                   ) : filteredConfigs.length === 0 ? (
                     <div className="rounded-3xl border border-gray-100 bg-white p-12 text-center">
                       <p className="text-sm font-bold text-gray-400">{myConfigs.length === 0 ? "No syllabus assigned to you." : "No syllabus for this class."}</p>

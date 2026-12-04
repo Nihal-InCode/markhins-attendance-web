@@ -8,6 +8,7 @@ import {
     getLibraryMemberHistory,
     getLibraryTransactions,
 } from "@/lib/api";
+import ContentSkeleton from "@/components/ContentSkeleton";
 
 /**
  * LibraryPanel — read-only data display for islamic_library.db.
@@ -565,9 +566,7 @@ export default function LibraryPanel() {
                             </div>
 
                             {historyLoading && (
-                                <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center">
-                                    <p className="text-xs font-bold text-gray-400 animate-pulse">Loading history…</p>
-                                </div>
+                                <ContentSkeleton rows={3} />
                             )}
 
                             {history && (
