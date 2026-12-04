@@ -1,8 +1,8 @@
-const CACHE_NAME = 'markhins-v6';
+const CACHE_NAME = 'markhins-v7';
 const STATIC_ASSETS = [
   '/',
-  '/markhins-splash-192-v6.png',
-  '/markhins-splash-512-v6.png',
+  '/markhins-splash-192-v7.png',
+  '/markhins-splash-512-v7.png',
 ];
 
 self.addEventListener('install', (event) => {
