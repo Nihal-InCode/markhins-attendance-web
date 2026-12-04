@@ -11488,7 +11488,8 @@ export default function DashboardPage() {
             <div className="flex-1 overflow-y-auto space-y-3 custom-scrollbar pt-2">
               {loadingStaffHistory ? (
                 <div className="py-12 flex flex-col items-center justify-center text-slate-400 space-y-3">
-                <ContentSkeleton rows={6} />
+                  <ContentSkeleton rows={6} />
+                </div>
               ) : selectedStaffHistory && selectedStaffHistory.length > 0 ? (
                 <div className="overflow-hidden border border-slate-700 rounded-lg shadow-sm">
                   <table className="w-full text-left text-xs font-mono border-collapse">

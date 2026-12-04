@@ -108,35 +108,39 @@ export default function LoginTransitionPage() {
                     }} />
 
                     {/* Center content */}
-                    <div style={{ position: "relative", textAlign: "center", animation: "introFadeUp 0.8s 0.3s both ease-out" }}>
+                    <div style={{ position: "relative", width: "min(100% - 40px, 520px)", textAlign: "center", animation: "introFadeUp 0.8s 0.3s both ease-out" }}>
                         {/* Logo ring */}
                         <div style={{
-                            width: 120, height: 120,
+                            width: 156, height: 156,
                             borderRadius: "50%",
-                            border: "2px solid rgba(255,255,255,0.15)",
+                            border: "1px solid rgba(255,255,255,0.28)",
                             display: "flex", alignItems: "center", justifyContent: "center",
-                            margin: "0 auto 28px",
+                            margin: "0 auto 32px",
                             position: "relative",
-                            animation: "introSpin 3s linear infinite",
+                            background: "rgba(255,255,255,0.08)",
+                            boxShadow: "0 24px 80px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.16)",
+                            animation: "introFadeUp 0.8s 0.3s both ease-out",
                         }}>
                             <div style={{
                                 position: "absolute", inset: -2,
                                 borderRadius: "50%",
                                 background: "conic-gradient(from 0deg, transparent 70%, #3b82f6 100%)",
-                                animation: "introSpin 2s linear infinite",
+                                animation: "none",
                             }} />
                             <div style={{
-                                width: 100, height: 100,
-                                borderRadius: "50%",
-                                background: "rgba(255,255,255,0.12)",
-                                backdropFilter: "blur(12px)",
+                                width: 132, height: 132,
+                                borderRadius: 30,
+                                background: "linear-gradient(145deg, #ffffff 0%, #e9f3f2 100%)",
+                                border: "1px solid rgba(255,255,255,0.8)",
+                                boxShadow: "0 12px 32px rgba(0,0,0,0.22)",
                                 display: "flex", alignItems: "center", justifyContent: "center",
+                                overflow: "hidden",
                                 position: "relative", zIndex: 1,
                             }}>
                                 <img
                                     src="/logo.png"
                                     alt="Logo"
-                                    style={{ width: 60, height: 60, objectFit: "contain" }}
+                                    style={{ width: 116, height: 92, objectFit: "contain" }}
                                     onError={(e) => { e.target.style.display = "none"; }}
                                 />
                             </div>
@@ -144,23 +148,23 @@ export default function LoginTransitionPage() {
 
                         {/* Brand name with letter reveal */}
                         <h1 style={{
-                            fontSize: "2.25rem",
+                            fontSize: "clamp(2rem, 8vw, 3rem)",
                             fontWeight: 900,
-                            letterSpacing: "0.15em",
+                            letterSpacing: "0.12em",
                             color: "#fff",
                             fontFamily: "'Inter', sans-serif",
                             margin: 0,
                             animation: "introReveal 0.6s 0.5s both ease-out",
-                            textShadow: "0 0 40px rgba(59,130,246,0.6)",
+                            textShadow: "0 8px 32px rgba(0,0,0,0.28)",
                         }}>
                             MARKHINS HUB
                         </h1>
                         <p style={{
                             marginTop: 10,
-                            fontSize: "0.65rem",
+                            fontSize: "0.72rem",
                             fontWeight: 800,
-                            letterSpacing: "0.35em",
-                            color: "rgba(255,255,255,0.45)",
+                            letterSpacing: "0.3em",
+                            color: "rgba(255,255,255,0.78)",
                             fontFamily: "'Inter', sans-serif",
                             animation: "introReveal 0.6s 0.8s both ease-out",
                         }}>
@@ -171,8 +175,9 @@ export default function LoginTransitionPage() {
                         <div style={{
                             marginTop: 28,
                             height: 2,
-                            background: "linear-gradient(90deg, transparent, #3b82f6, transparent)",
+                            background: "linear-gradient(90deg, transparent, #61d6cb, #60a5fa, transparent)",
                             borderRadius: 2,
+                            boxShadow: "0 0 18px rgba(96,165,250,0.45)",
                             animation: "introLine 1.2s 0.9s both ease-out",
                             transformOrigin: "center",
                         }} />
@@ -180,10 +185,10 @@ export default function LoginTransitionPage() {
                         {/* Tagline */}
                         <p style={{
                             marginTop: 20,
-                            fontSize: "0.7rem",
+                            fontSize: "0.75rem",
                             fontWeight: 700,
-                            color: "rgba(255,255,255,0.3)",
-                            letterSpacing: "0.15em",
+                            color: "rgba(255,255,255,0.72)",
+                            letterSpacing: "0.18em",
                             fontFamily: "'Inter', sans-serif",
                             animation: "introReveal 0.7s 1.2s both ease-out",
                         }}>

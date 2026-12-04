@@ -6,20 +6,20 @@ export default function manifest() {
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#f3f8f7',
+        background_color: '#edf6f4',
         theme_color: '#0d615e',
         icons: [
             {
-                src: '/markhins-splash-192.png?v=4',
+                src: '/markhins-splash-192-v5.png',
                 sizes: '192x192',
                 type: 'image/png',
-                purpose: 'any maskable',
+                purpose: 'any',
             },
             {
-                src: '/markhins-splash-512.png?v=4',
+                src: '/markhins-splash-512-v5.png',
                 sizes: '512x512',
                 type: 'image/png',
-                purpose: 'any maskable',
+                purpose: 'any',
             },
         ],
     }
