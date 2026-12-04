@@ -7,7 +7,7 @@ export default function manifest() {
         scope: '/',
         display: 'standalone',
         background_color: '#edf6f4',
-        theme_color: '#0d615e',
+        theme_color: '#0a7770',
         icons: [
             {
                 src: '/markhins-splash-192-v5.png',
