@@ -6,8 +6,8 @@ export default function manifest() {
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#ffffff',
-        theme_color: '#2563eb',
+        background_color: '#f5f9fa',
+        theme_color: '#0d9488',
         icons: [
             {
                 src: '/icon-192.png',

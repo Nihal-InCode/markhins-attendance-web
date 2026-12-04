@@ -13,6 +13,7 @@ export default function BellScheduler() {
     let systemEnabled = true;
     let disposed = false;
     let lastRefresh = 0;
+    let refreshInProgress = false;
     const lastPlayed = new Set();
     let countdownInterval = null;
 
@@ -56,14 +57,21 @@ export default function BellScheduler() {
     };
 
     const refresh = async () => {
+      if (refreshInProgress) return;
+      refreshInProgress = true;
       try {
         const settings = await getBellSchedule();
         if (disposed) return;
         schedule = Array.isArray(settings?.bell_schedule) ? settings.bell_schedule : [];
         systemEnabled = settings?.enabled !== false;
-        lastRefresh = Date.now();
       } catch (_) {
         // Keep the last known schedule when temporarily offline.
+      } finally {
+        // Throttle failures too. Leaving this at zero made the one-second timer
+        // retry continuously, and the shared API handler played an error sound
+        // for every failed background request.
+        lastRefresh = Date.now();
+        refreshInProgress = false;
       }
     };
 
