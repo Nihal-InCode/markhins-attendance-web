@@ -34,7 +34,9 @@ export function playSound(type) {
             console.warn('Playback blocked or failed:', err);
         });
 
-        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        // Login feedback should not trigger an unexpected device vibration.
+        // Keep haptics for operational feedback elsewhere in the app.
+        if (!type.toLowerCase().startsWith('login') && typeof navigator !== 'undefined' && navigator.vibrate) {
             if (type.toLowerCase().includes('success')) {
                 navigator.vibrate([100, 50, 100]); // Noticeable double pulse
             } else if (type.toLowerCase().includes('error')) {

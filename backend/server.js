@@ -14,6 +14,7 @@ const {
     generateRegistrationOptions,
     verifyRegistrationResponse,
     generateAuthenticationOptions,
+    verifyAuthenticationResponse,
 } = require('@simplewebauthn/server');
 const webPush = require('web-push');
 

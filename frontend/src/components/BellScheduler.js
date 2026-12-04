@@ -2,13 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getBellSchedule } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 
 export default function BellScheduler() {
+  const { user, loading: authLoading } = useAuth();
   const [countdown, setCountdown] = useState(null);
   const [bellMessage, setBellMessage] = useState("");
   const audioRef = useRef(null);
 
   useEffect(() => {
+    // Avoid polling protected bell settings while the user is on the login screen.
+    if (authLoading || !user) return;
+
     let schedule = [];
     let systemEnabled = true;
     let disposed = false;
@@ -56,14 +61,16 @@ export default function BellScheduler() {
     };
 
     const refresh = async () => {
+      // Throttle failed requests too; otherwise every one-second scheduler tick retries
+      // immediately when the bell API is unavailable.
+      lastRefresh = Date.now();
       try {
         const settings = await getBellSchedule();
         if (disposed) return;
         schedule = Array.isArray(settings?.bell_schedule) ? settings.bell_schedule : [];
         systemEnabled = settings?.enabled !== false;
-        lastRefresh = Date.now();
       } catch (_) {
-        // Keep the last known schedule when temporarily offline.
+        // Keep the last known schedule and retry after the normal refresh interval.
       }
     };
 
@@ -109,7 +116,7 @@ export default function BellScheduler() {
       }
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [authLoading, user]);
 
   if (countdown === null) return null;
 
