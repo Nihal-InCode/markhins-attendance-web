@@ -149,7 +149,7 @@ export default function ProfilePage() {
         finally { hideLoader(); }
     };
 
-    if (loading) return <PencilLoader />;
+    if (loading) return <PencilLoader variant="profile" text="Loading profile..." />;
 
     return (
         <div className="min-h-screen font-sans" style={{ backgroundColor: 'rgba(55, 151, 169, 0.04)' }}>

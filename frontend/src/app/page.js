@@ -4672,9 +4672,7 @@ export default function DashboardPage() {
             </button>
 
             {loadingFeature ? (
-              <div className="flex justify-center p-20">
-                <div className="text-blue-600 font-bold uppercase tracking-widest text-xs animate-pulse">Loading Content...</div>
-              </div>
+              <ContentSkeleton variant="cards" rows={3} />
             ) : Array.isArray(fullTimetable) && fullTimetable.length > 0 ? (
               <div className="bg-white rounded-[2rem] border border-gray-100 shadow-2xl overflow-hidden">
                 <div className="overflow-x-auto no-scrollbar">
@@ -5064,7 +5062,7 @@ export default function DashboardPage() {
 
                     {/* Main Grid View */}
                     {loadingSyllabus ? (
-                      <div className="py-20 text-center animate-pulse text-xs font-bold text-gray-400">Loading configurations...</div>
+                      <ContentSkeleton variant="cards" rows={3} />
                     ) : syllabusConfigs.length === 0 ? (
                       <div className="bg-white p-12 rounded-[2.5rem] border border-gray-100 text-center">
                         <p className="text-xs font-bold text-gray-400 italic">No syllabus configurations found.</p>
@@ -9587,11 +9585,7 @@ export default function DashboardPage() {
                             </thead>
                             <tbody>
                               {loadingPermissions ? (
-                                <tr>
-                                  <td colSpan={4} className="p-12 text-center">
-                                    <div className="h-8 w-8 mx-auto animate-spin rounded-full border-[3px] border-teal-500 border-t-transparent" />
-                                  </td>
-                                </tr>
+                                Array.from({ length: 5 }, (_, i) => <tr key={`permission-skeleton-${i}`} className="animate-pulse border-b border-gray-100"><td colSpan={4} className="px-4 py-4"><div className="h-3 rounded bg-slate-100" style={{ width: `${55 + (i % 3) * 12}%` }} /></td></tr>)
                               ) : (() => {
                                 const rows = [...permissionRecords];
                                 while (rows.length < 10) {
@@ -9933,7 +9927,7 @@ export default function DashboardPage() {
 
             {/* Config List */}
             {loadingSyllabus ? (
-              <div className="py-20 text-center animate-pulse text-xs font-bold text-gray-400">Loading configurations...</div>
+              <ContentSkeleton variant="cards" rows={3} />
             ) : syllabusConfigs.length === 0 ? (
               <div className="bg-white p-12 rounded-[2.5rem] border border-gray-100 text-center">
                 <p className="text-xs font-bold text-gray-400 italic">No syllabus configurations found.</p>
@@ -10154,7 +10148,7 @@ export default function DashboardPage() {
 
                 {/* List with Detail Analytics */}
                 {loadingSyllabus ? (
-                  <div className="py-20 text-center animate-pulse text-xs font-bold text-gray-400">Loading configs...</div>
+                  <ContentSkeleton variant="cards" rows={3} />
                 ) : syllabusConfigs.length === 0 ? (
                   <div className="bg-white p-12 rounded-[2.5rem] border border-gray-100 text-center">
                     <p className="text-xs font-bold text-gray-400 italic">No configurations found.</p>
@@ -10275,7 +10269,7 @@ export default function DashboardPage() {
                 </div>
 
                 {loadingSyllabus ? (
-                  <div className="py-20 text-center animate-pulse text-xs font-bold text-gray-400">Loading configurations...</div>
+                  <ContentSkeleton variant="cards" rows={3} />
                 ) : syllabusConfigs.filter(c => c.teacherId === user?.id).length === 0 ? (
                   <div className="bg-white p-12 rounded-[2.5rem] border border-gray-100 text-center">
                     <p className="text-xs font-bold text-gray-400 italic">No syllabus configurations assigned to you as a teacher.</p>
@@ -10833,7 +10827,7 @@ export default function DashboardPage() {
             >
               {periodModal.loading ? (
                 <div className="flex justify-center py-16">
-                  <div className="animate-spin rounded-full h-10 w-10 border-[3px] border-blue-600 border-t-transparent" />
+                  <ContentSkeleton rows={3} />
                 </div>
               ) : periodModal.error ? (
                 <div className="p-5 bg-red-50 rounded-2xl text-red-600 font-bold text-sm">{periodModal.error}</div>
@@ -11148,9 +11142,7 @@ export default function DashboardPage() {
 
             <div className="flex-1 overflow-y-auto custom-scrollbar space-y-6 pr-2">
               {healthListLoading ? (
-                <div className="flex justify-center p-12">
-                  <div className="animate-spin rounded-full h-10 w-10 border-[3px] border-blue-600 border-t-transparent shadow-sm"></div>
-                </div>
+                <ContentSkeleton rows={4} />
               ) : healthListData?.health_list?.length > 0 ? (
                 healthListData.health_list.map(group => (
                   <div key={group.class} className="space-y-3">
@@ -11496,9 +11488,7 @@ export default function DashboardPage() {
             <div className="flex-1 overflow-y-auto space-y-3 custom-scrollbar pt-2">
               {loadingStaffHistory ? (
                 <div className="py-12 flex flex-col items-center justify-center text-slate-400 space-y-3">
-                  <div className="w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
-                  <p className="text-xs font-mono text-emerald-400">Loading Excel Data Sheet...</p>
-                </div>
+                <ContentSkeleton rows={6} />
               ) : selectedStaffHistory && selectedStaffHistory.length > 0 ? (
                 <div className="overflow-hidden border border-slate-700 rounded-lg shadow-sm">
                   <table className="w-full text-left text-xs font-mono border-collapse">

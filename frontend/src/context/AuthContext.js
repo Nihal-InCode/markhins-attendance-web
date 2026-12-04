@@ -99,7 +99,10 @@ export function AuthProvider({ children }) {
         <AuthContext.Provider value={{ user, login, logout, loading, checkAuth }}>
             {/* Show nothing while loading the initial auth state to prevent flickering */}
             {loading ? (
-                <PencilLoader text="Loading your workspace..." />
+                <PencilLoader
+                    variant={pathname === "/login" ? "login" : pathname === "/settings" ? "settings" : pathname === "/attendance" ? "attendance" : pathname === "/teachers" ? "teachers" : pathname === "/profile" ? "profile" : pathname === "/study-leave" ? "study-leave" : pathname === "/health" ? "health" : pathname === "/extra" ? "extra" : "dashboard"}
+                    text="Loading your workspace..."
+                />
             ) : (
                 children
             )}

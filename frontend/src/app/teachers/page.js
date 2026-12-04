@@ -59,7 +59,7 @@ export default function TeachersPage() {
         }
     };
 
-    if (loading) return <PencilLoader />;
+    if (loading) return <PencilLoader variant="teachers" text="Loading teachers..." />;
 
     return (
         <div className="min-h-screen bg-gray-50/50 flex flex-col items-center py-10 px-6 font-sans">

@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLoading } from "@/context/LoadingContext";
 import { playSound } from "@/lib/sound";
 import PencilLoader from "@/components/PencilLoader";
+import ContentSkeleton from "@/components/ContentSkeleton";
 import {
     getClasses,
     getStudents,
@@ -554,7 +555,7 @@ export default function StudyLeavePage() {
         else router.push("/");
     };
 
-    if (loading) return <PencilLoader />;
+    if (loading) return <PencilLoader variant="study-leave" text="Loading study leave..." />;
 
     const sessions = setting?.sessions || [];
     const headerSub = view === "history"
@@ -665,7 +666,7 @@ export default function StudyLeavePage() {
                                 </div>
 
                                 {historyLoading ? (
-                                    <p className="py-8 text-center text-[10px] font-black uppercase tracking-widest text-gray-400">Loading history...</p>
+                                    <ContentSkeleton rows={4} />
                                 ) : dayEvents.length === 0 ? (
                                     <div className="bg-white rounded-[2rem] shadow-sm border border-gray-100 p-8 text-center">
                                         <p className="text-2xl mb-2">🗂️</p>

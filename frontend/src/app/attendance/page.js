@@ -481,7 +481,7 @@ export default function AttendancePage() {
         }
     });
 
-    if (loading) return <PencilLoader />;
+    if (loading) return <PencilLoader variant="attendance" text="Loading attendance..." />;
 
     return (
         <div className="min-h-screen bg-gray-50/50 pb-24 font-sans">

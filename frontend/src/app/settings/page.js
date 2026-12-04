@@ -100,6 +100,24 @@ const TABS = [
     { id: "system", label: "System", icon: "⚙️" },
 ];
 
+function SettingsSwitch({ checked, disabled = false, onChange, label }) {
+    return (
+        <label className={`inline-flex shrink-0 items-center ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}>
+            <span className="sr-only">{label}</span>
+            <input
+                type="checkbox"
+                role="switch"
+                aria-label={label}
+                checked={checked}
+                disabled={disabled}
+                onChange={onChange}
+                className="peer sr-only"
+            />
+            <span aria-hidden="true" className={`relative h-7 w-12 rounded-full transition-colors duration-200 after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform after:duration-200 peer-focus-visible:outline-none peer-focus-visible:ring-4 peer-focus-visible:ring-teal-500/25 peer-checked:after:translate-x-5 ${checked ? "bg-teal-600" : "bg-slate-300"}`} />
+        </label>
+    );
+}
+
 export default function SettingsPage() {
     const { user } = useAuth();
     const router = useRouter();
@@ -1012,7 +1030,7 @@ export default function SettingsPage() {
         return teachers.filter(t => [t.name, t.username, t.password, t.classTeacherOf].filter(Boolean).some(v => String(v).toLowerCase().includes(q)));
     }, [teacherSearch, teachers]);
 
-    if (loading) return <PencilLoader />;
+    if (loading) return <PencilLoader variant="settings" text="Loading settings..." />;
 
     return (
         <div className="min-h-screen bg-slate-50 px-4 py-6 font-sans sm:px-6 sm:py-8">
@@ -1167,18 +1185,12 @@ export default function SettingsPage() {
                                         </p>
                                     </div>
                                 </div>
-                                <label className="inline-flex items-center gap-3 cursor-pointer select-none shrink-0">
-                                    <input
-                                        type="checkbox"
-                                        checked={guestPortalEnabled}
-                                        disabled={guestPortalBusy}
-                                        onChange={(e) => handleToggleGuestPortal(e.target.checked)}
-                                        className="h-5 w-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50"
-                                    />
+                                <div className="inline-flex items-center gap-3 shrink-0">
                                     <span className={`text-[10px] font-black uppercase tracking-wider px-3.5 py-1.5 rounded-full border transition-all ${guestPortalEnabled ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
                                         {guestPortalBusy ? "Saving..." : guestPortalEnabled ? "Portal Open" : "Portal Shut Down"}
                                     </span>
-                                </label>
+                                    <SettingsSwitch label="Guest portal access" checked={guestPortalEnabled} disabled={guestPortalBusy} onChange={(e) => handleToggleGuestPortal(e.target.checked)} />
+                                </div>
                             </div>
 
                             {/* Live KPI Header */}
@@ -1349,18 +1361,12 @@ export default function SettingsPage() {
                                                 </td>
                                                 <td className="px-6 py-4 text-sm text-gray-500">{teacher.classTeacherOf || "—"}</td>
                                                 <td className="px-6 py-4">
-                                                    <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={teacher.is_teacher === 1 || teacher.is_teacher === true}
-                                                            disabled={teachersBusy}
-                                                            onChange={(e) => handleToggleTeacherStatus(teacher, e.target.checked)}
-                                                            className="h-4 w-4 rounded border-gray-300 text-[#0d9488] focus:ring-[#0d9488]"
-                                                        />
+                                                    <div className="flex items-center gap-2">
                                                         <span className={`text-xs font-semibold ${teacher.is_teacher === 1 || teacher.is_teacher === true ? "text-emerald-700" : "text-amber-700"}`}>
                                                             {teacher.is_teacher === 1 || teacher.is_teacher === true ? "Shown in Teachers List" : "Hidden from Teachers List"}
                                                         </span>
-                                                    </label>
+                                                        <SettingsSwitch label={`Show ${teacher.name} in teachers list`} checked={teacher.is_teacher === 1 || teacher.is_teacher === true} disabled={teachersBusy} onChange={(e) => handleToggleTeacherStatus(teacher, e.target.checked)} />
+                                                    </div>
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     <div className="flex gap-2">
@@ -1525,11 +1531,10 @@ export default function SettingsPage() {
                                             <p className="mt-1 text-[9px] font-bold text-[#0d9488] uppercase">{announcementForm.targetTeacherIds.length} teacher(s) selected</p>
                                         )}
                                     </div>
-                                    <label className="flex items-center gap-3 cursor-pointer">
-                                        <input type="checkbox" checked={announcementForm.active} onChange={(e) => setAnnouncementForm(p => ({ ...p, active: e.target.checked }))}
-                                            className="h-5 w-5 rounded border-gray-300 text-[#0d9488] focus:ring-[#0d9488]" />
-                                        <span className="text-sm font-bold text-gray-600">Active</span>
-                                    </label>
+                                    <div className="flex items-center justify-between rounded-xl border border-gray-100 px-3 py-2.5">
+                                        <span className="text-sm font-semibold text-gray-700">Broadcast active</span>
+                                        <SettingsSwitch label="Broadcast active" checked={announcementForm.active} onChange={(e) => setAnnouncementForm(p => ({ ...p, active: e.target.checked }))} />
+                                    </div>
                                     <div className="flex gap-2">
                                         <button type="submit" disabled={announcementBusy}
                                             className="flex-1 rounded-xl bg-[#0d9488] py-3 text-xs font-bold uppercase text-white hover:bg-[#0a7a70] disabled:opacity-50 transition-all">
@@ -1613,22 +1618,16 @@ export default function SettingsPage() {
                                         Configure browser push notifications and daily automated <b>"DONT SCANNED YET"</b> attendance reminders sent to teachers who haven't marked attendance.
                                     </p>
                                 </div>
-                                <label className="inline-flex items-center gap-3 cursor-pointer select-none self-start sm:self-center">
-                                    <input
-                                        type="checkbox"
-                                        checked={pushEnabled}
-                                        disabled={pushBusy}
-                                        onChange={(e) => {
-                                            const val = e.target.checked;
-                                            setPushEnabled(val);
-                                            handleSavePushSetting(val, pushReminderTime);
-                                        }}
-                                        className="h-5 w-5 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
-                                    />
+                                <div className="inline-flex items-center gap-3 self-start sm:self-center">
                                     <span className={`text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-full border transition-all ${pushEnabled ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-gray-50 text-gray-500 border-gray-200'}`}>
                                         {pushEnabled ? "Push System Active" : "Push System Disabled"}
                                     </span>
-                                </label>
+                                    <SettingsSwitch label="Push notifications" checked={pushEnabled} disabled={pushBusy} onChange={(e) => {
+                                            const val = e.target.checked;
+                                            setPushEnabled(val);
+                                            handleSavePushSetting(val, pushReminderTime);
+                                        }} />
+                                </div>
                             </div>
 
                             <div className="pt-4 border-t border-gray-100 grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1689,11 +1688,11 @@ export default function SettingsPage() {
                                     {bellSchedule.length === 0 ? <p className="rounded-xl border border-dashed border-amber-200 bg-white/70 px-3 py-4 text-center text-xs text-gray-400">No bell times added yet.</p> : bellSchedule.map((entry) => (
                                         <div key={entry.id || entry.time} className="rounded-xl border border-gray-100 bg-white px-3 py-3">
                                             <div className="flex items-center justify-between gap-3">
-                                                <label className="flex items-center gap-3 text-sm font-bold text-gray-800">
-                                                    <input type="checkbox" checked={entry.enabled !== false} onChange={(e) => setBellSchedule((current) => current.map((item) => item === entry ? { ...item, enabled: e.target.checked } : item))} className="h-4 w-4 rounded border-gray-300 text-amber-500 focus:ring-amber-400" />
+                                                <div className="flex items-center gap-3 text-sm font-bold text-gray-800">
                                                     <span>{entry.time}</span>
                                                     <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">{entry.enabled === false ? "Disabled" : "Daily"}</span>
-                                                </label>
+                                                </div>
+                                                <SettingsSwitch label={`Bell at ${entry.time}`} checked={entry.enabled !== false} disabled={pushBusy} onChange={(e) => setBellSchedule((current) => current.map((item) => item === entry ? { ...item, enabled: e.target.checked } : item))} />
                                                 <button type="button" disabled={pushBusy} onClick={() => handleSaveBellSchedule(bellSchedule.filter((item) => item !== entry))} className="rounded-lg px-3 py-1.5 text-xs font-bold text-red-500 hover:bg-red-50">Remove</button>
                                             </div>
                                             <input type="text" maxLength={200} value={entry.message || ""} onChange={(e) => setBellSchedule((current) => current.map((item) => item === entry ? { ...item, message: e.target.value } : item))} placeholder="Message to show on screen (optional)" aria-label={`Message for ${entry.time} bell`} className="mt-3 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm font-semibold text-gray-800 outline-none focus:border-amber-400" />
@@ -1889,18 +1888,12 @@ export default function SettingsPage() {
                                             : "Multi-device login is allowed. Users can remain logged in on multiple devices concurrently."}
                                     </p>
                                 </div>
-                                <label className="inline-flex items-center gap-3 cursor-pointer select-none self-start sm:self-center">
-                                    <input
-                                        type="checkbox"
-                                        checked={singleSessionEnabled}
-                                        disabled={singleSessionBusy}
-                                        onChange={(e) => handleToggleSingleSession(e.target.checked)}
-                                        className="h-5 w-5 rounded border-gray-300 text-[#0d9488] focus:ring-[#0d9488]"
-                                    />
+                                <div className="inline-flex items-center gap-3 self-start sm:self-center">
                                     <span className={`text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full ${singleSessionEnabled ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-amber-50 text-amber-700 border border-amber-100'}`}>
                                         {singleSessionEnabled ? "Auto-Logout Enabled" : "Multi-Device Allowed"}
                                     </span>
-                                </label>
+                                    <SettingsSwitch label="Auto-logout previous device on login" checked={singleSessionEnabled} disabled={singleSessionBusy} onChange={(e) => handleToggleSingleSession(e.target.checked)} />
+                                </div>
                             </div>
                         </div>
 
@@ -1936,22 +1929,16 @@ export default function SettingsPage() {
                                         Enforce device location verification during QR code scanning so staff attendance can only be marked when teachers are physically on campus.
                                     </p>
                                 </div>
-                                <label className="inline-flex items-center gap-3 cursor-pointer select-none self-start sm:self-center">
-                                    <input
-                                        type="checkbox"
-                                        checked={geofenceEnabled}
-                                        disabled={geofenceBusy}
-                                        onChange={(e) => {
-                                            const val = e.target.checked;
-                                            setGeofenceEnabled(val);
-                                            handleSaveGeofence(val);
-                                        }}
-                                        className="h-5 w-5 rounded border-gray-300 text-[#0d9488] focus:ring-[#0d9488]"
-                                    />
+                                <div className="inline-flex items-center gap-3 self-start sm:self-center">
                                     <span className={`text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-full border transition-all ${geofenceEnabled ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-gray-50 text-gray-500 border-gray-200'}`}>
                                         {geofenceEnabled ? "Geofence Active" : "Geofence Disabled"}
                                     </span>
-                                </label>
+                                    <SettingsSwitch label="Campus geofence check" checked={geofenceEnabled} disabled={geofenceBusy} onChange={(e) => {
+                                            const val = e.target.checked;
+                                            setGeofenceEnabled(val);
+                                            handleSaveGeofence(val);
+                                        }} />
+                                </div>
                             </div>
 
                             {geofenceEnabled && (
@@ -2025,18 +2012,12 @@ export default function SettingsPage() {
                                         (Before Breakfast, After Breakfast, Afternoon, First Dars). Each session records its power number of attendance per student.
                                     </p>
                                 </div>
-                                <label className="inline-flex items-center gap-3 cursor-pointer select-none self-start sm:self-center">
-                                    <input
-                                        type="checkbox"
-                                        checked={studyLeaveEnabled}
-                                        disabled={studyLeaveBusy}
-                                        onChange={(e) => handleToggleStudyLeave(e.target.checked)}
-                                        className="h-5 w-5 rounded border-gray-300 text-slate-700 focus:ring-slate-600"
-                                    />
+                                <div className="inline-flex items-center gap-3 self-start sm:self-center">
                                     <span className={`text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-full border transition-all ${studyLeaveEnabled ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
                                         {studyLeaveBusy ? "Saving..." : studyLeaveEnabled ? "Visible To All" : "Hidden From All"}
                                     </span>
-                                </label>
+                                    <SettingsSwitch label="Study leave attendance" checked={studyLeaveEnabled} disabled={studyLeaveBusy} onChange={(e) => handleToggleStudyLeave(e.target.checked)} />
+                                </div>
                             </div>
 
                             <div className="mt-4 pt-4 border-t border-gray-100">
@@ -2237,7 +2218,7 @@ export default function SettingsPage() {
                             </div>
 
                             {historyLoading ? (
-                                <p className="py-8 text-center text-[10px] font-black uppercase tracking-widest text-gray-400">Loading history...</p>
+                                <ContentSkeleton rows={4} />
                             ) : studyHistory.length === 0 ? (
                                 <p className="py-8 text-center text-[10px] font-black uppercase tracking-widest text-gray-400">No study leave records match.</p>
                             ) : (
@@ -2310,22 +2291,16 @@ export default function SettingsPage() {
                                         Configure browser push notifications and daily automated <b>"DONT SCANNED YET"</b> attendance reminders sent to teachers who haven't marked attendance.
                                     </p>
                                 </div>
-                                <label className="inline-flex items-center gap-3 cursor-pointer select-none self-start sm:self-center">
-                                    <input
-                                        type="checkbox"
-                                        checked={pushEnabled}
-                                        disabled={pushBusy}
-                                        onChange={(e) => {
-                                            const val = e.target.checked;
-                                            setPushEnabled(val);
-                                            handleSavePushSetting(val, pushReminderTime);
-                                        }}
-                                        className="h-5 w-5 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
-                                    />
+                                <div className="inline-flex items-center gap-3 self-start sm:self-center">
                                     <span className={`text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-full border transition-all ${pushEnabled ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-gray-50 text-gray-500 border-gray-200'}`}>
                                         {pushEnabled ? "Push Enabled" : "Push Disabled"}
                                     </span>
-                                </label>
+                                    <SettingsSwitch label="Push notifications" checked={pushEnabled} disabled={pushBusy} onChange={(e) => {
+                                            const val = e.target.checked;
+                                            setPushEnabled(val);
+                                            handleSavePushSetting(val, pushReminderTime);
+                                        }} />
+                                </div>
                             </div>
 
                             <div className="pt-4 border-t border-gray-100 grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2444,18 +2419,13 @@ export default function SettingsPage() {
                                 <input type="password" value={teacherForm.password} onChange={(e) => setTeacherForm(p => ({ ...p, password: e.target.value }))}
                                     placeholder={teacherForm.id ? "Leave blank to keep" : "Default password"}
                                     className="w-full rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 text-sm font-medium outline-none focus:ring-2 focus:ring-[#0d9488]/20" />
-                                <label className="flex items-center gap-2.5 px-1 py-1 cursor-pointer select-none border-t border-gray-100 pt-3 mt-1">
-                                    <input
-                                        type="checkbox"
-                                        checked={teacherForm.is_teacher === 1 || teacherForm.is_teacher === true}
-                                        onChange={(e) => setTeacherForm(p => ({ ...p, is_teacher: e.target.checked ? 1 : 0 }))}
-                                        className="h-4 w-4 rounded border-gray-300 text-[#0d9488] focus:ring-[#0d9488]"
-                                    />
+                                <div className="flex items-center justify-between gap-3 border-t border-gray-100 px-1 pt-3 mt-1">
                                     <div className="flex flex-col">
                                         <span className="text-sm font-semibold text-gray-800">Show in Teachers List (Teacher Access)</span>
                                         <span className="text-[10px] text-gray-400">When checked, this user appears in teacher lists and dropdowns across the app.</span>
                                     </div>
-                                </label>
+                                    <SettingsSwitch label="Show user in teachers list" checked={teacherForm.is_teacher === 1 || teacherForm.is_teacher === true} onChange={(e) => setTeacherForm(p => ({ ...p, is_teacher: e.target.checked ? 1 : 0 }))} />
+                                </div>
                                 <div className="flex gap-2 pt-2">
                                     <button type="button" onClick={() => setTeacherModalOpen(false)}
                                         className="flex-1 rounded-xl border border-gray-200 py-3 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-all">Cancel</button>
