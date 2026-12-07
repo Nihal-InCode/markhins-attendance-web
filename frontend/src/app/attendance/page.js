@@ -48,11 +48,13 @@ const statusConfig = {
 // ─────────────────────────────────────────────
 // CONFIRMATION MODAL
 // ─────────────────────────────────────────────
-function ConfirmationModal({ params, students, attendance, onGoHome }) {
+function ConfirmationModal({ params, students, attendance, healthStatusOverrides, onGoHome }) {
     const groups = { present: [], absent: [], special_leave: [], sick: [], leave: [] };
 
     students.forEach((s) => {
-        const health = s.healthStatus;
+        const health = Object.prototype.hasOwnProperty.call(healthStatusOverrides || {}, s.id)
+            ? healthStatusOverrides[s.id]
+            : s.healthStatus;
         if (health === 'S') groups.sick.push(s);
         else if (health === 'L') groups.leave.push(s);
         else {
@@ -642,6 +644,7 @@ export default function AttendancePage() {
                     params={params}
                     students={students}
                     attendance={attendance}
+                    healthStatusOverrides={healthStatusOverrides}
                     onGoHome={() => {
                         setShowConfirm(false);
                         router.push('/');
