@@ -5069,24 +5069,32 @@ export default function DashboardPage() {
                       {sessionDetailsError && <p className="rounded-xl bg-red-50 p-4 text-sm font-bold text-red-600">{sessionDetailsError}</p>}
                       {!sessionDetailsClass ? <div className="rounded-2xl border border-dashed border-gray-200 bg-white py-12 text-center text-sm font-semibold text-gray-400">Select a class to view its sessions.</div>
                         : sessionDetailsLoading ? <div className="rounded-2xl border border-gray-100 bg-white py-12 text-center text-sm font-bold text-gray-400">Loading weekly sessions…</div>
-                          : <div className="space-y-4">{weekdays.map((dayName, dayIndex) => {
-                            const dayDate = new Date(start);
-                            dayDate.setUTCDate(dayDate.getUTCDate() + dayIndex);
-                            const date = dayDate.toISOString().slice(0, 10);
-                            const records = (sessionsByDate.get(date) || []).filter((session) => session?.isTaken);
-                            return <div key={date} className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
-                              <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50/80 px-4 py-3"><h3 className="text-xs font-black uppercase tracking-wider text-gray-800">{dayName}</h3><span className="text-[10px] font-bold text-gray-400">{dateLabel(date)}</span></div>
-                              <div className="min-h-10 p-3">{records.length > 0 && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">{records.map((session) => {
-                                const actualTeacher = session.actualTeacher;
-                                const teacherCode = teachers.find((teacher) => teacher.name === actualTeacher)?.teacher_code;
-                                return <article key={`${date}-${session.period}`} className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3">
-                                  <div className="flex items-start justify-between gap-2"><div><p className="text-[9px] font-black uppercase tracking-widest text-gray-400">{session.period}</p><p className="mt-0.5 text-xs font-black text-gray-800">{session.subject || "Class session"}</p></div><span className="rounded-lg bg-emerald-100 px-2 py-1 text-[8px] font-black uppercase tracking-wider text-emerald-700">Taken</span></div>
-                                  <p className="mt-2 text-[10px] font-semibold text-gray-600">Teacher: <span className="font-black text-gray-800">{actualTeacher || "—"}</span>{teacherCode && <span className="ml-1 rounded bg-white px-1.5 py-0.5 font-mono text-[9px] font-black text-cyan-800">{teacherCode}</span>}</p>
-                                  <p className="mt-1 text-[9px] font-semibold text-gray-500">{session.counts?.present || 0} present · {session.counts?.absent || 0} absent</p>
-                                </article>;
-                              })}</div>}</div>
-                            </div>;
-                          })}</div>}
+                          : <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-sm"><div className="min-w-[620px]">
+                            <div className="grid grid-cols-[92px_repeat(7,minmax(0,1fr))] border-b border-gray-100 bg-gray-50/80">
+                              <div className="px-3 py-2 text-[9px] font-black uppercase tracking-wider text-gray-400">Day</div>
+                              {Array.from({ length: 7 }, (_, index) => <div key={index} className="px-1 py-2 text-center text-[9px] font-black uppercase tracking-wider text-gray-400">{index + 1}</div>)}
+                            </div>
+                            {weekdays.map((dayName, dayIndex) => {
+                              const dayDate = new Date(start);
+                              dayDate.setUTCDate(dayDate.getUTCDate() + dayIndex);
+                              const date = dayDate.toISOString().slice(0, 10);
+                              const records = (sessionsByDate.get(date) || []).filter((session) => session?.isTaken);
+                              const sessionsByPeriod = new Map(records.map((session) => [Number(String(session.period).replace(/\D/g, "")), session]));
+                              return <div key={date} className="grid grid-cols-[92px_repeat(7,minmax(0,1fr))] border-b border-gray-50 last:border-b-0">
+                                <div className="flex flex-col justify-center px-3 py-2"><span className="text-[10px] font-black text-gray-700">{dayName.slice(0, 3)}</span><span className="text-[9px] font-semibold text-gray-400">{dateLabel(date)}</span></div>
+                                {Array.from({ length: 7 }, (_, index) => {
+                                  const session = sessionsByPeriod.get(index + 1);
+                                  if (!session) return <div key={index} className="m-1 min-h-10 rounded-lg bg-gray-50/60" aria-label={`Period ${index + 1}: no recorded class`} />;
+                                  const teacherName = session.actualTeacher || "Teacher";
+                                  const teacherCode = teachers.find((teacher) => teacher.name === teacherName)?.teacher_code;
+                                  return <div key={index} className="m-1 flex min-h-10 flex-col items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 px-1 py-1 text-center" title={`${session.period} · ${teacherName}${teacherCode ? ` (${teacherCode})` : ""} · ${session.counts?.present || 0} present, ${session.counts?.absent || 0} absent`}>
+                                    <span className="max-w-full truncate text-[9px] font-black leading-tight text-emerald-800">{teacherCode || teacherName.split(/\s+/).map((part) => part[0]).join("").slice(0, 4)}</span>
+                                    <span className="text-[7px] font-bold uppercase tracking-wide text-emerald-600">✓ sealed</span>
+                                  </div>;
+                                })}
+                              </div>;
+                            })}
+                          </div></div>}
                     </section>
                   );
                 })()}
