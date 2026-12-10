@@ -4839,7 +4839,7 @@ export default function DashboardPage() {
                                       </div>
                                     )}
                                   </td>
-                                  {p === 'P2' && idx === 0 && <td rowSpan={fullTimetable.length} style={{ width: `${64 * zoomScale}px`, minWidth: `${64 * zoomScale}px` }} className="border border-teal-100 bg-teal-50/70 p-0 text-center align-middle text-[10px] font-black tracking-[0.18em] text-teal-800"><span className="inline-block [writing-mode:vertical-rl] [text-orientation:mixed] rotate-180 whitespace-nowrap">HEALTH &amp; FITNESS</span></td>}
+                                  {p === 'P2' && idx === 0 && <td rowSpan={fullTimetable.length} style={{ width: `${72 * zoomScale}px`, minWidth: `${72 * zoomScale}px` }} className="border border-slate-100 bg-slate-50/60 p-0 text-center align-middle text-[10px] font-black tracking-[0.18em] text-slate-400"><div className="flex h-full flex-col items-center justify-center gap-2 opacity-60"><span className="rounded-full border border-slate-200 bg-white px-1.5 py-0.5 text-[7px] font-bold tracking-wider text-slate-400">COMING SOON</span><span className="inline-block [writing-mode:vertical-rl] [text-orientation:mixed] rotate-180 whitespace-nowrap">HEALTH &amp; FITNESS</span></div></td>}
                                   </Fragment>
                                 );
                               })}
@@ -10809,7 +10809,7 @@ export default function DashboardPage() {
                                 <span className="text-slate-200">—</span>
                               )}
                             </td>
-                            {period === "P2" && rowIdx === 0 && <td rowSpan={fullTimetable.length} className="w-[6%] border border-teal-100 bg-teal-50/70 p-0 text-center align-middle text-[6px] font-black tracking-wider text-teal-800"><span className="inline-block [writing-mode:vertical-rl] [text-orientation:mixed] rotate-180 whitespace-nowrap">HEALTH &amp; FITNESS</span></td>}
+                            {period === "P2" && rowIdx === 0 && <td rowSpan={fullTimetable.length} className="w-[6%] border border-slate-100 bg-slate-50/60 p-0 text-center align-middle text-[6px] font-black tracking-wider text-slate-400"><div className="flex h-full flex-col items-center justify-center gap-1 opacity-60"><span className="rounded-full border border-slate-200 bg-white px-1 py-0.5 text-[4px] font-bold tracking-wide text-slate-400">COMING SOON</span><span className="inline-block [writing-mode:vertical-rl] [text-orientation:mixed] rotate-180 whitespace-nowrap">HEALTH &amp; FITNESS</span></div></td>}
                             </Fragment>
                           );
                         })}
