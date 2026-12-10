@@ -2694,7 +2694,7 @@ export default function DashboardPage() {
       const start = new Date(`${sessionDetailsWeek}T00:00:00Z`);
       try {
         const dailyResults = await Promise.all(
-          Array.from({ length: 5 * 7 }, (_, index) => {
+          Array.from({ length: 7 * 7 }, (_, index) => {
             const date = new Date(start);
             date.setUTCDate(date.getUTCDate() + Math.floor(index / 7));
             const period = `P${(index % 7) + 1}`;
@@ -2702,7 +2702,7 @@ export default function DashboardPage() {
           })
         );
         if (cancelled) return;
-        const sessionsByDay = Array.from({ length: 5 }, (_, dayIndex) => {
+        const sessionsByDay = Array.from({ length: 7 }, (_, dayIndex) => {
           const day = new Date(start);
           day.setUTCDate(day.getUTCDate() + dayIndex);
           const date = day.toISOString().slice(0, 10);
@@ -5042,10 +5042,10 @@ export default function DashboardPage() {
                 {reportType === "session_details" && (() => {
                   const start = new Date(`${sessionDetailsWeek}T00:00:00Z`);
                   const weekEnd = new Date(start);
-                  weekEnd.setUTCDate(weekEnd.getUTCDate() + 4);
+                  weekEnd.setUTCDate(weekEnd.getUTCDate() + 6);
                   const dateLabel = (date) => new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short" }).format(new Date(`${date}T00:00:00Z`));
                   const weekLabel = `${dateLabel(sessionDetailsWeek)} – ${dateLabel(weekEnd.toISOString().slice(0, 10))}`;
-                  const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+                  const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
                   const sessionsByDate = new Map((sessionDetailsData.sessionsByDay || []).map((day) => [day.date, day.sessions]));
                   return (
                     <section className="space-y-5">
