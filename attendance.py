@@ -6152,12 +6152,81 @@ if __name__ == "__main__":
 
                 elif action == "get_latest_class_session_date":
                     class_id = str(data.get("class") or "").strip()
-                    c.execute(
-                        "SELECT MAX(date) FROM period_attendance WHERE class=?",
-                        (class_id,),
-                    )
+                    c.execute("""
+                        SELECT MAX(date) FROM (
+                            SELECT date FROM period_attendance WHERE class=?
+                            UNION ALL
+                            SELECT date FROM extra_classes WHERE class=?
+                        )
+                    """, (class_id, class_id))
                     latest_date = c.fetchone()[0]
                     result = {"success": True, "data": {"date": latest_date}}
+
+                elif action == "get_week_session_details":
+                    class_id = str(data.get("class") or "").strip()
+                    start_date = str(data.get("startDate") or "").strip()
+                    try:
+                        start_dt = dt.strptime(start_date, "%Y-%m-%d")
+                        end_date = (start_dt + datetime.timedelta(days=6)).strftime("%Y-%m-%d")
+                    except ValueError:
+                        result = {"success": False, "message": "Invalid start date."}
+                    else:
+                        day_rows = {}
+                        for offset in range(7):
+                            day_date = (start_dt + datetime.timedelta(days=offset)).strftime("%Y-%m-%d")
+                            day_rows[day_date] = {"date": day_date, "sessions": [], "extraClasses": []}
+
+                        c.execute("""
+                            SELECT pa.date, pa.period, pa.student_id, pa.status,
+                                   pa.teacher_id, t.name, t.teacher_code
+                            FROM period_attendance pa
+                            JOIN (
+                                SELECT MAX(id) AS id
+                                FROM period_attendance
+                                WHERE class=? AND date BETWEEN ? AND ?
+                                GROUP BY date, period, student_id
+                            ) latest ON latest.id=pa.id
+                            LEFT JOIN teachers t ON t.id=pa.teacher_id
+                            ORDER BY pa.date, pa.period, pa.id
+                        """, (class_id, start_date, end_date))
+                        aggregated = {}
+                        for row_date, period, student_id, status, teacher_id, teacher_name, teacher_code in c.fetchall():
+                            key = (row_date, period)
+                            session = aggregated.setdefault(key, {
+                                "date": row_date, "period": period, "subject": None,
+                                "isTaken": True,
+                                "counts": {"present": 0, "absent": 0, "special_leave": 0, "sick": 0, "leave": 0},
+                                "teachers": {},
+                            })
+                            count_key = {"P": "present", "A": "absent", "SL": "special_leave", "S": "sick", "L": "leave"}.get(status)
+                            if count_key:
+                                session["counts"][count_key] += 1
+                            teacher = session["teachers"].setdefault(str(teacher_id), {"id": teacher_id, "name": teacher_name, "code": teacher_code, "count": 0})
+                            teacher["count"] += 1
+
+                        for (row_date, _), session in aggregated.items():
+                            primary_teacher = max(session.pop("teachers").values(), key=lambda teacher: teacher["count"], default={})
+                            session["actualTeacher"] = primary_teacher.get("name")
+                            session["actualTeacherId"] = primary_teacher.get("id")
+                            session["actualTeacherCode"] = primary_teacher.get("code")
+                            day_rows[row_date]["sessions"].append(session)
+
+                        c.execute("""
+                            SELECT ec.id, ec.date, ec.subject, ec.teacher, ec.teacher_id,
+                                   t.name, t.teacher_code, ec.period, ec.time
+                            FROM extra_classes ec
+                            LEFT JOIN teachers t ON t.id=ec.teacher_id
+                            WHERE ec.class=? AND ec.date BETWEEN ? AND ?
+                            ORDER BY ec.date, ec.time, ec.id
+                        """, (class_id, start_date, end_date))
+                        for extra_id, extra_date, subject, teacher, teacher_id, teacher_name, teacher_code, period, time_value in c.fetchall():
+                            day_rows[extra_date]["extraClasses"].append({
+                                "id": extra_id, "subject": subject, "teacherName": teacher_name or teacher,
+                                "teacherId": teacher_id, "teacherCode": teacher_code,
+                                "period": period or "Extra", "time": time_value or "",
+                            })
+
+                        result = {"success": True, "data": list(day_rows.values())}
 
                 elif action == "get_period_summary":
                     class_id = data.get("class")

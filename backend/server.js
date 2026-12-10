@@ -1274,6 +1274,19 @@ app.get('/session-details/latest-date', authenticateToken, async (req, res) => {
     }
 });
 
+app.get('/session-details/week', authenticateToken, async (req, res) => {
+    try {
+        const result = await callPython({
+            action: "get_week_session_details",
+            class: req.query.class,
+            startDate: req.query.startDate
+        });
+        res.json(result);
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
 app.get('/period-summary', authenticateToken, async (req, res) => {
     try {
         const result = await callPython({

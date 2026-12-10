@@ -2691,24 +2691,10 @@ export default function DashboardPage() {
       setSessionDetailsLoading(true);
       setSessionDetailsError("");
       setSessionDetailsData({ sessionsByDay: [] });
-      const start = new Date(`${sessionDetailsWeek}T00:00:00Z`);
       try {
-        const dailyResults = await Promise.all(
-          Array.from({ length: 7 * 7 }, (_, index) => {
-            const date = new Date(start);
-            date.setUTCDate(date.getUTCDate() + Math.floor(index / 7));
-            const period = `P${(index % 7) + 1}`;
-            return apiRequest(`/period-summary?class=${encodeURIComponent(sessionDetailsClass)}&period=${period}&date=${date.toISOString().slice(0, 10)}`);
-          })
-        );
+        const result = await apiRequest(`/session-details/week?class=${encodeURIComponent(sessionDetailsClass)}&startDate=${sessionDetailsWeek}`);
         if (cancelled) return;
-        const sessionsByDay = Array.from({ length: 7 }, (_, dayIndex) => {
-          const day = new Date(start);
-          day.setUTCDate(day.getUTCDate() + dayIndex);
-          const date = day.toISOString().slice(0, 10);
-          const sessions = dailyResults.slice(dayIndex * 7, dayIndex * 7 + 7).map((result) => result?.data || result).filter((session) => session?.period);
-          return { date, sessions };
-        });
+        const sessionsByDay = Array.isArray(result) ? result : (Array.isArray(result?.data) ? result.data : []);
         setSessionDetailsData({ sessionsByDay });
       } catch (err) {
         if (!cancelled) {
@@ -2728,7 +2714,7 @@ export default function DashboardPage() {
     let cancelled = false;
     apiRequest(`/session-details/latest-date?class=${encodeURIComponent(sessionDetailsClass)}`)
       .then((result) => {
-        const latestDate = result?.data?.date;
+        const latestDate = result?.date;
         if (!cancelled && latestDate) {
           const date = new Date(`${latestDate}T00:00:00Z`);
           date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
@@ -5046,16 +5032,16 @@ export default function DashboardPage() {
                   const dateLabel = (date) => new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short" }).format(new Date(`${date}T00:00:00Z`));
                   const weekLabel = `${dateLabel(sessionDetailsWeek)} – ${dateLabel(weekEnd.toISOString().slice(0, 10))}`;
                   const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-                  const sessionsByDate = new Map((sessionDetailsData.sessionsByDay || []).map((day) => [day.date, day.sessions]));
+                  const sessionsByDate = new Map((sessionDetailsData.sessionsByDay || []).map((day) => [day.date, day]));
                   return (
-                    <section className="space-y-5">
-                      <div className="rounded-3xl bg-gradient-to-r from-cyan-900 to-teal-800 p-6 text-white shadow-sm">
-                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                          <div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-cyan-100">Weekly class register</p><h2 className="mt-1 text-xl font-black">Session Details</h2><p className="mt-1 text-xs text-white/70">Recorded sessions and the teacher who took each one.</p></div>
-                          <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/10 p-2">
-                            <button onClick={() => shiftSessionDetailsWeek(-1)} className="rounded-xl px-3 py-2 text-sm font-black hover:bg-white/10" aria-label="Previous week">←</button>
-                            <span className="min-w-32 text-center text-xs font-black">{weekLabel}</span>
-                            <button onClick={() => shiftSessionDetailsWeek(1)} className="rounded-xl px-3 py-2 text-sm font-black hover:bg-white/10" aria-label="Next week">→</button>
+                    <section className="space-y-5" style={{ overflowAnchor: "none" }}>
+                      <div className="rounded-2xl bg-gradient-to-r from-cyan-900 to-teal-800 px-3 py-3 text-white shadow-sm sm:px-5 sm:py-4">
+                        <div className="flex items-center justify-between gap-2.5">
+                          <div className="min-w-0"><h2 className="truncate text-base font-black sm:text-lg">Session Details</h2><p className="mt-0.5 hidden text-[11px] text-white/70 sm:block">Recorded classes and the teachers who took them</p></div>
+                          <div className="flex shrink-0 items-center gap-1 rounded-xl border border-white/15 bg-white/10 p-1">
+                            <button onClick={() => shiftSessionDetailsWeek(-1)} className="flex h-8 w-8 items-center justify-center rounded-lg text-sm font-black hover:bg-white/10" aria-label="Previous week">←</button>
+                            <span className="min-w-[104px] text-center text-[10px] font-black sm:min-w-32 sm:text-xs">{weekLabel}</span>
+                            <button onClick={() => shiftSessionDetailsWeek(1)} className="flex h-8 w-8 items-center justify-center rounded-lg text-sm font-black hover:bg-white/10" aria-label="Next week">→</button>
                           </div>
                         </div>
                       </div>
@@ -5068,29 +5054,39 @@ export default function DashboardPage() {
                       </div>
                       {sessionDetailsError && <p className="rounded-xl bg-red-50 p-4 text-sm font-bold text-red-600">{sessionDetailsError}</p>}
                       {!sessionDetailsClass ? <div className="rounded-2xl border border-dashed border-gray-200 bg-white py-12 text-center text-sm font-semibold text-gray-400">Select a class to view its sessions.</div>
-                        : sessionDetailsLoading ? <div className="rounded-2xl border border-gray-100 bg-white py-12 text-center text-sm font-bold text-gray-400">Loading weekly sessions…</div>
-                          : <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-sm"><div className="min-w-[620px]">
-                            <div className="grid grid-cols-[92px_repeat(7,minmax(0,1fr))] border-b border-gray-100 bg-gray-50/80">
+                        : sessionDetailsLoading ? <div className="flex min-h-[420px] items-center justify-center rounded-2xl border border-gray-100 bg-white text-center text-sm font-bold text-gray-400">Loading weekly sessions…</div>
+                          : <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-sm"><div className="min-w-[700px]">
+                            <div className="grid grid-cols-[92px_repeat(7,minmax(0,1fr))_minmax(82px,1.2fr)] border-b border-gray-100 bg-gray-50/80">
                               <div className="px-3 py-2 text-[9px] font-black uppercase tracking-wider text-gray-400">Day</div>
                               {Array.from({ length: 7 }, (_, index) => <div key={index} className="px-1 py-2 text-center text-[9px] font-black uppercase tracking-wider text-gray-400">{index + 1}</div>)}
+                              <div className="px-1 py-2 text-center text-[9px] font-black uppercase tracking-wider text-amber-600">Extra</div>
                             </div>
                             {weekdays.map((dayName, dayIndex) => {
                               const dayDate = new Date(start);
                               dayDate.setUTCDate(dayDate.getUTCDate() + dayIndex);
                               const date = dayDate.toISOString().slice(0, 10);
-                              const records = (sessionsByDate.get(date) || []).filter((session) => session?.isTaken);
+                              const dayDetails = sessionsByDate.get(date) || {};
+                              const records = (dayDetails.sessions || []).filter((session) => session?.isTaken);
+                              const extraClasses = dayDetails.extraClasses || [];
                               const sessionsByPeriod = new Map(records.map((session) => [Number(String(session.period).replace(/\D/g, "")), session]));
-                              return <div key={date} className="grid grid-cols-[92px_repeat(7,minmax(0,1fr))] border-b border-gray-50 last:border-b-0">
+                              return <div key={date} className="grid grid-cols-[92px_repeat(7,minmax(0,1fr))_minmax(82px,1.2fr)] border-b border-gray-50 last:border-b-0">
                                 <div className="flex flex-col justify-center px-3 py-2"><span className="text-[10px] font-black text-gray-700">{dayName.slice(0, 3)}</span><span className="text-[9px] font-semibold text-gray-400">{dateLabel(date)}</span></div>
                                 {Array.from({ length: 7 }, (_, index) => {
                                   const session = sessionsByPeriod.get(index + 1);
                                   if (!session) return <div key={index} className="m-1 min-h-10 rounded-lg bg-gray-50/60" aria-label={`Period ${index + 1}: no recorded class`} />;
                                   const teacherName = session.actualTeacher || "Teacher";
-                                  const teacherCode = teachers.find((teacher) => teacher.name === teacherName)?.teacher_code;
+                                  const teacherCode = session.actualTeacherCode || teachers.find((teacher) => teacher.name === teacherName)?.teacher_code;
                                   return <div key={index} className="m-1 flex min-h-10 flex-col items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 px-1 py-1 text-center" title={`${session.period} · ${teacherName}${teacherCode ? ` (${teacherCode})` : ""} · ${session.counts?.present || 0} present, ${session.counts?.absent || 0} absent`}>
                                     <span className="max-w-full truncate text-[9px] font-black leading-tight text-emerald-800">{teacherCode || teacherName.split(/\s+/).map((part) => part[0]).join("").slice(0, 4)}</span>
                                   </div>;
                                 })}
+                                <div className="m-1 flex min-h-10 flex-col justify-center gap-1 rounded-lg bg-amber-50/50 p-1">{extraClasses.map((extra) => {
+                                  const extraTeacher = extra.teacherName || extra.teacher || "Teacher";
+                                  const extraCode = extra.teacherCode || teachers.find((teacher) => String(teacher.id) === String(extra.teacherId))?.teacher_code || teachers.find((teacher) => teacher.name === extraTeacher)?.teacher_code;
+                                  return <div key={extra.id} className="truncate rounded-md border border-amber-200 bg-amber-50 px-1.5 py-1 text-center text-[8px] font-black text-amber-800" title={`${extra.subject || "Extra class"} · ${extraTeacher}${extraCode ? ` (${extraCode})` : ""}`}>
+                                    {extraCode || extraTeacher.split(/\s+/).map((part) => part[0]).join("").slice(0, 4)}
+                                  </div>;
+                                })}</div>
                               </div>;
                             })}
                           </div></div>}
