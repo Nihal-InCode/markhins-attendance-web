@@ -5089,7 +5089,6 @@ export default function DashboardPage() {
                                   const teacherCode = teachers.find((teacher) => teacher.name === teacherName)?.teacher_code;
                                   return <div key={index} className="m-1 flex min-h-10 flex-col items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 px-1 py-1 text-center" title={`${session.period} · ${teacherName}${teacherCode ? ` (${teacherCode})` : ""} · ${session.counts?.present || 0} present, ${session.counts?.absent || 0} absent`}>
                                     <span className="max-w-full truncate text-[9px] font-black leading-tight text-emerald-800">{teacherCode || teacherName.split(/\s+/).map((part) => part[0]).join("").slice(0, 4)}</span>
-                                    <span className="text-[7px] font-bold uppercase tracking-wide text-emerald-600">✓ sealed</span>
                                   </div>;
                                 })}
                               </div>;
