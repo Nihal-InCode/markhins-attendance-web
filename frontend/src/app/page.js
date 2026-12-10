@@ -5065,12 +5065,13 @@ export default function DashboardPage() {
                               const dayDate = new Date(start);
                               dayDate.setUTCDate(dayDate.getUTCDate() + dayIndex);
                               const date = dayDate.toISOString().slice(0, 10);
+                              const isToday = date === getIstDateString();
                               const dayDetails = sessionsByDate.get(date) || {};
                               const records = (dayDetails.sessions || []).filter((session) => session?.isTaken);
                               const extraClasses = dayDetails.extraClasses || [];
                               const sessionsByPeriod = new Map(records.map((session) => [Number(String(session.period).replace(/\D/g, "")), session]));
                               return <div key={date} className="grid grid-cols-[92px_repeat(7,minmax(0,1fr))_minmax(82px,1.2fr)] border-b border-gray-50 last:border-b-0">
-                                <div className="flex flex-col justify-center px-3 py-2"><span className="text-[10px] font-black text-gray-700">{dayName.slice(0, 3)}</span><span className="text-[9px] font-semibold text-gray-400">{dateLabel(date)}</span></div>
+                                <div className="flex flex-col justify-center px-3 py-2"><span className="flex items-center gap-1 text-[10px] font-black text-gray-700">{dayName.slice(0, 3)}{isToday && <span className="rounded bg-cyan-100 px-1 py-0.5 text-[7px] uppercase leading-none text-cyan-800">Today</span>}</span><span className="text-[9px] font-semibold text-gray-400">{dateLabel(date)}</span></div>
                                 {Array.from({ length: 7 }, (_, index) => {
                                   const session = sessionsByPeriod.get(index + 1);
                                   if (!session) return <div key={index} className="m-1 min-h-10 rounded-lg bg-gray-50/60" aria-label={`Period ${index + 1}: no recorded class`} />;
