@@ -6150,6 +6150,15 @@ if __name__ == "__main__":
                     else:
                         result = {"success": False, "message": "Student not found"}
 
+                elif action == "get_latest_class_session_date":
+                    class_id = str(data.get("class") or "").strip()
+                    c.execute(
+                        "SELECT MAX(date) FROM period_attendance WHERE class=?",
+                        (class_id,),
+                    )
+                    latest_date = c.fetchone()[0]
+                    result = {"success": True, "data": {"date": latest_date}}
+
                 elif action == "get_period_summary":
                     class_id = data.get("class")
                     period = data.get("period")

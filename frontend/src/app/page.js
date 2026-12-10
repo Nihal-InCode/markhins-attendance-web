@@ -774,6 +774,16 @@ export default function DashboardPage() {
   const [resolving, setResolving] = useState(false);
   const [weeklyReport, setWeeklyReport] = useState(null);
   const [adminActivityLog, setAdminActivityLog] = useState(null);
+  const [sessionDetailsClass, setSessionDetailsClass] = useState("");
+  const [sessionDetailsWeek, setSessionDetailsWeek] = useState(() => {
+    const [year, month, day] = getIstDateString().split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+    return date.toISOString().slice(0, 10);
+  });
+  const [sessionDetailsData, setSessionDetailsData] = useState({ timetable: [], sessionsByDay: [] });
+  const [sessionDetailsLoading, setSessionDetailsLoading] = useState(false);
+  const [sessionDetailsError, setSessionDetailsError] = useState("");
   const [batchReport, setBatchReport] = useState(null);
   const [batchReportSpan, setBatchReportSpan] = useState(null);
   const [batchAdvanced, setBatchAdvanced] = useState(false);
@@ -2193,7 +2203,7 @@ export default function DashboardPage() {
     if (user?.role === 'Majlis' || isNonTeacher) {
       setActiveTab("reports");
       const type = searchParams.get('type');
-      if (type && ['overview', 'syllabus', 'namaz', 'events', 'extra', 'analysis', 'register', 'substitute', 'teacher_att', 'library'].includes(type)) {
+      if (type && ['overview', 'session_details', 'syllabus', 'namaz', 'events', 'extra', 'analysis', 'register', 'substitute', 'teacher_att', 'library'].includes(type)) {
         setReportType(type);
       } else {
         setReportType(null);
@@ -2206,7 +2216,7 @@ export default function DashboardPage() {
     }
     if (urlTab === 'reports') {
       const type = searchParams.get('type');
-      if (type && ['overview', 'syllabus', 'namaz', 'events', 'extra', 'analysis', 'register', 'substitute', 'teacher_att', 'library'].includes(type)) {
+      if (type && ['overview', 'session_details', 'syllabus', 'namaz', 'events', 'extra', 'analysis', 'register', 'substitute', 'teacher_att', 'library'].includes(type)) {
         setReportType(type);
       } else {
         setReportType(null);
@@ -2667,6 +2677,67 @@ export default function DashboardPage() {
       fetchEventAttendance();
     }
   }, [activeTab, reportType]);
+
+  const shiftSessionDetailsWeek = (amount) => {
+    const date = new Date(`${sessionDetailsWeek}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + amount * 7);
+    setSessionDetailsWeek(date.toISOString().slice(0, 10));
+  };
+
+  useEffect(() => {
+    if (activeTab !== "reports" || reportType !== "session_details" || !sessionDetailsClass) return;
+    let cancelled = false;
+    const loadSessionDetails = async () => {
+      setSessionDetailsLoading(true);
+      setSessionDetailsError("");
+      setSessionDetailsData({ sessionsByDay: [] });
+      const start = new Date(`${sessionDetailsWeek}T00:00:00Z`);
+      try {
+        const dailyResults = await Promise.all(
+          Array.from({ length: 5 * 7 }, (_, index) => {
+            const date = new Date(start);
+            date.setUTCDate(date.getUTCDate() + Math.floor(index / 7));
+            const period = `P${(index % 7) + 1}`;
+            return apiRequest(`/period-summary?class=${encodeURIComponent(sessionDetailsClass)}&period=${period}&date=${date.toISOString().slice(0, 10)}`);
+          })
+        );
+        if (cancelled) return;
+        const sessionsByDay = Array.from({ length: 5 }, (_, dayIndex) => {
+          const day = new Date(start);
+          day.setUTCDate(day.getUTCDate() + dayIndex);
+          const date = day.toISOString().slice(0, 10);
+          const sessions = dailyResults.slice(dayIndex * 7, dayIndex * 7 + 7).map((result) => result?.data || result).filter((session) => session?.period);
+          return { date, sessions };
+        });
+        setSessionDetailsData({ sessionsByDay });
+      } catch (err) {
+        if (!cancelled) {
+          setSessionDetailsData({ sessionsByDay: [] });
+          setSessionDetailsError("Could not load session details for this week.");
+        }
+      } finally {
+        if (!cancelled) setSessionDetailsLoading(false);
+      }
+    };
+    loadSessionDetails();
+    return () => { cancelled = true; };
+  }, [activeTab, reportType, sessionDetailsClass, sessionDetailsWeek]);
+
+  useEffect(() => {
+    if (activeTab !== "reports" || reportType !== "session_details" || !sessionDetailsClass) return;
+    let cancelled = false;
+    apiRequest(`/session-details/latest-date?class=${encodeURIComponent(sessionDetailsClass)}`)
+      .then((result) => {
+        const latestDate = result?.data?.date;
+        if (!cancelled && latestDate) {
+          const date = new Date(`${latestDate}T00:00:00Z`);
+          date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+          setSessionDetailsWeek(date.toISOString().slice(0, 10));
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [activeTab, reportType, sessionDetailsClass]);
 
   useEffect(() => {
     const isSyllabusTab = activeTab === "syllabus_management" || activeTab === "syllabus_overview" || activeTab === "my_syllabus" || (activeTab === "reports" && reportType === "syllabus");
@@ -4815,6 +4886,7 @@ export default function DashboardPage() {
               const isCoordinator = user?.role === 'admin' || subCoordinators.includes(String(user?.id)) || subCoordinators.includes(user?.username);
               const rawReportTabs = [
                 { id: 'overview', label: 'Monitor', emoji: '📊', desc: 'Real-time class attendance verification.' },
+                { id: 'session_details', label: 'Session Details', emoji: '🗓️', desc: 'Weekly class register — who took each session.' },
                 { id: 'analysis', label: 'Analysis', emoji: '📈', desc: 'Perform searches and view aggregate stats.' },
                 { id: 'teacher_att', label: 'Staff Att.', emoji: '👔', desc: 'Staff QR scan & faculty attendance register.' },
                 { id: 'namaz', label: 'Namaz', emoji: '🕌', desc: 'Check daily and weekly prayer registers.' },
@@ -4880,6 +4952,7 @@ export default function DashboardPage() {
                     <div className="grid grid-cols-2 gap-3">
                       {[
                         { id: 'overview', label: 'Monitor', emoji: '📊', color: 'bg-emerald-50 border-emerald-100 text-emerald-700' },
+                        { id: 'session_details', label: 'Session Details', emoji: '🗓️', color: 'bg-cyan-50 border-cyan-100 text-cyan-700' },
                         { id: 'analysis', label: 'Analysis', emoji: '📈', color: 'bg-blue-50 border-blue-100 text-blue-700' },
                         ...(!isGuest ? [{ id: 'teacher_att', label: 'Staff Att.', emoji: '👔', color: 'bg-indigo-50 border-indigo-100 text-indigo-700' }] : []),
                         { id: 'namaz', label: 'Namaz', emoji: '🕌', color: 'bg-amber-50 border-amber-100 text-amber-700' },
@@ -4965,6 +5038,58 @@ export default function DashboardPage() {
                 )}
 
                 {reportType === "library" && <LibraryPanel />}
+
+                {reportType === "session_details" && (() => {
+                  const start = new Date(`${sessionDetailsWeek}T00:00:00Z`);
+                  const weekEnd = new Date(start);
+                  weekEnd.setUTCDate(weekEnd.getUTCDate() + 4);
+                  const dateLabel = (date) => new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short" }).format(new Date(`${date}T00:00:00Z`));
+                  const weekLabel = `${dateLabel(sessionDetailsWeek)} – ${dateLabel(weekEnd.toISOString().slice(0, 10))}`;
+                  const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+                  const sessionsByDate = new Map((sessionDetailsData.sessionsByDay || []).map((day) => [day.date, day.sessions]));
+                  return (
+                    <section className="space-y-5">
+                      <div className="rounded-3xl bg-gradient-to-r from-cyan-900 to-teal-800 p-6 text-white shadow-sm">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                          <div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-cyan-100">Weekly class register</p><h2 className="mt-1 text-xl font-black">Session Details</h2><p className="mt-1 text-xs text-white/70">Recorded sessions and the teacher who took each one.</p></div>
+                          <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/10 p-2">
+                            <button onClick={() => shiftSessionDetailsWeek(-1)} className="rounded-xl px-3 py-2 text-sm font-black hover:bg-white/10" aria-label="Previous week">←</button>
+                            <span className="min-w-32 text-center text-xs font-black">{weekLabel}</span>
+                            <button onClick={() => shiftSessionDetailsWeek(1)} className="rounded-xl px-3 py-2 text-sm font-black hover:bg-white/10" aria-label="Next week">→</button>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+                        <label className="mb-2 block text-[10px] font-black uppercase tracking-widest text-gray-400">Select class</label>
+                        <select value={sessionDetailsClass} onChange={(event) => setSessionDetailsClass(event.target.value)} className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-bold text-gray-800 outline-none focus:border-cyan-500 sm:max-w-sm">
+                          <option value="">Choose a class</option>
+                          {classes.map((cls) => <option key={cls.id || cls.name || cls} value={cls.name || cls.class || cls.id}>{cls.name || cls.class || cls}</option>)}
+                        </select>
+                      </div>
+                      {sessionDetailsError && <p className="rounded-xl bg-red-50 p-4 text-sm font-bold text-red-600">{sessionDetailsError}</p>}
+                      {!sessionDetailsClass ? <div className="rounded-2xl border border-dashed border-gray-200 bg-white py-12 text-center text-sm font-semibold text-gray-400">Select a class to view its sessions.</div>
+                        : sessionDetailsLoading ? <div className="rounded-2xl border border-gray-100 bg-white py-12 text-center text-sm font-bold text-gray-400">Loading weekly sessions…</div>
+                          : <div className="space-y-4">{weekdays.map((dayName, dayIndex) => {
+                            const dayDate = new Date(start);
+                            dayDate.setUTCDate(dayDate.getUTCDate() + dayIndex);
+                            const date = dayDate.toISOString().slice(0, 10);
+                            const records = (sessionsByDate.get(date) || []).filter((session) => session?.isTaken);
+                            return <div key={date} className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                              <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50/80 px-4 py-3"><h3 className="text-xs font-black uppercase tracking-wider text-gray-800">{dayName}</h3><span className="text-[10px] font-bold text-gray-400">{dateLabel(date)}</span></div>
+                              <div className="min-h-10 p-3">{records.length > 0 && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">{records.map((session) => {
+                                const actualTeacher = session.actualTeacher;
+                                const teacherCode = teachers.find((teacher) => teacher.name === actualTeacher)?.teacher_code;
+                                return <article key={`${date}-${session.period}`} className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3">
+                                  <div className="flex items-start justify-between gap-2"><div><p className="text-[9px] font-black uppercase tracking-widest text-gray-400">{session.period}</p><p className="mt-0.5 text-xs font-black text-gray-800">{session.subject || "Class session"}</p></div><span className="rounded-lg bg-emerald-100 px-2 py-1 text-[8px] font-black uppercase tracking-wider text-emerald-700">Taken</span></div>
+                                  <p className="mt-2 text-[10px] font-semibold text-gray-600">Teacher: <span className="font-black text-gray-800">{actualTeacher || "—"}</span>{teacherCode && <span className="ml-1 rounded bg-white px-1.5 py-0.5 font-mono text-[9px] font-black text-cyan-800">{teacherCode}</span>}</p>
+                                  <p className="mt-1 text-[9px] font-semibold text-gray-500">{session.counts?.present || 0} present · {session.counts?.absent || 0} absent</p>
+                                </article>;
+                              })}</div>}</div>
+                            </div>;
+                          })}</div>}
+                    </section>
+                  );
+                })()}
 
                 {reportType === "syllabus" && (
                   <div className="space-y-6">

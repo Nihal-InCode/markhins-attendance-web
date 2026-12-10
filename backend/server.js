@@ -1262,6 +1262,18 @@ app.get('/student-history/:rollNo', authenticateToken, async (req, res) => {
     }
 });
 
+app.get('/session-details/latest-date', authenticateToken, async (req, res) => {
+    try {
+        const result = await callPython({
+            action: "get_latest_class_session_date",
+            class: req.query.class
+        });
+        res.json(result);
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
 app.get('/period-summary', authenticateToken, async (req, res) => {
     try {
         const result = await callPython({
