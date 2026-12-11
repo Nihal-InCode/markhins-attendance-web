@@ -5469,11 +5469,10 @@ export default function DashboardPage() {
                                     <p className="text-xs font-black text-gray-700">{teacherAnalyticsAdjustedData.teacher?.name}{teacherAnalyticsAdjustedData.teacher?.code ? <span className="ml-2 font-bold text-gray-400">{teacherAnalyticsAdjustedData.teacher.code}</span> : null}</p>
                                     {teacherAnalyticsLoading && <span className="text-[10px] font-semibold text-violet-500">Updating…</span>}
                                   </div>
-                                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                                     {[
                                       { label: "Assigned periods", value: teacherAnalyticsAdjustedData.summary?.assigned || 0, style: "border-blue-100 bg-blue-50 text-blue-800" },
-                                      { label: "Regular classes", value: teacherAnalyticsAdjustedData.summary?.regular || 0, style: "border-emerald-100 bg-emerald-50 text-emerald-800" },
-                                      { label: "Extra classes", value: teacherAnalyticsAdjustedData.summary?.extra || 0, style: "border-amber-100 bg-amber-50 text-amber-800" },
+                                      { label: "Regular taken", value: <><span className="text-emerald-800">{teacherAnalyticsAdjustedData.summary?.regular || 0}</span><span className="mx-1.5 text-gray-400">+</span><span className="font-black text-amber-700">{teacherAnalyticsAdjustedData.summary?.extra || 0}<span className="ml-1 text-xs font-normal text-amber-600">(Ex)</span></span></>, style: "border-emerald-100 bg-emerald-50 text-emerald-800" },
                                       { label: "Total taken", value: teacherAnalyticsAdjustedData.summary?.totalTaken || 0, style: "border-violet-100 bg-violet-50 text-violet-800" },
                                     ].map((item) => <div key={item.label} className={`rounded-xl border p-3 ${item.style}`}><p className="text-[9px] font-black uppercase tracking-wider opacity-70">{item.label}</p><p className="mt-1 text-2xl font-black">{item.value}</p></div>)}
                                   </div>
