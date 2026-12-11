@@ -3635,69 +3635,73 @@ export default function DashboardPage() {
       workbook.creator = "Attendance Console";
       workbook.subject = "Teacher session overview";
       const teachersReport = report.teachers;
+      const formatReportDate = (value) => {
+        const [year, month, day] = String(value || "").split("-");
+        return year && month && day ? `${day}-${month}-${year}` : value;
+      };
       const summarySheet = workbook.addWorksheet("Teacher Summary");
       summarySheet.columns = [
         { header: "Teacher", key: "teacher", width: 30 },
         { header: "Assigned Periods", key: "assigned", width: 18 },
         { header: "Regular Classes", key: "regular", width: 18 },
-        { header: "Missed Classes", key: "missed", width: 17 },
         { header: "Extra Classes", key: "extra", width: 16 },
         { header: "Total Taken", key: "total", width: 15 },
       ];
-      summarySheet.mergeCells("A1:F1");
+      summarySheet.mergeCells("A1:E1");
       summarySheet.getCell("A1").value = "Teacher Session Overview";
       summarySheet.getCell("A1").font = { name: "Aptos Display", size: 16, bold: true, color: { argb: "FFFFFFFF" } };
-      summarySheet.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF243B64" } };
-      summarySheet.getCell("A1").alignment = { vertical: "middle" };
+      summarySheet.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF17365D" } };
+      summarySheet.getCell("A1").alignment = { vertical: "middle", horizontal: "center" };
       summarySheet.getRow(1).height = 30;
-      summarySheet.mergeCells("A2:F2");
-      summarySheet.getCell("A2").value = `${teacherAnalyticsFromDate} to ${teacherAnalyticsToDate}`;
+      summarySheet.mergeCells("A2:E2");
+      summarySheet.getCell("A2").value = `${formatReportDate(teacherAnalyticsFromDate)} to ${formatReportDate(teacherAnalyticsToDate)}`;
       summarySheet.getCell("A2").font = { size: 10, color: { argb: "FF64748B" }, italic: true };
-      const summaryHeader = summarySheet.addRow(["Teacher", "Assigned Periods", "Regular Classes", "Missed Classes", "Extra Classes", "Total Taken"]);
+      summarySheet.getCell("A2").alignment = { horizontal: "center", vertical: "middle" };
+      const summaryHeader = summarySheet.addRow(["Teacher", "Assigned Periods", "Regular Classes", "Extra Classes", "Total Taken"]);
       summaryHeader.height = 24;
 
       const metricFills = {
-        2: "FFEAF1FF",
-        3: "FFE8F7EF",
-        4: "FFFFECEC",
-        5: "FFFFF5DF",
-        6: "FFF1EAFE",
+        2: "FFDCEBFF",
+        3: "FFD9F5E8",
+        4: "FFFFEDC2",
+        5: "FFE8E1FF",
       };
-      const styleHeader = (row) => row.eachCell((cell) => {
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF334155" } };
+      const metricFonts = { 2: "FF1D4ED8", 3: "FF047857", 4: "FFB45309", 5: "FF6D28D9" };
+      const styleHeader = (row) => row.eachCell((cell, columnNumber) => {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2563A6" } };
         cell.font = { bold: true, size: 10, color: { argb: "FFFFFFFF" } };
-        cell.alignment = { vertical: "middle", horizontal: cell.col === 1 ? "left" : "center" };
-        cell.border = { bottom: { style: "thin", color: { argb: "FFCBD5E1" } } };
+        cell.alignment = { vertical: "middle", horizontal: columnNumber === 1 ? "left" : "center" };
+        cell.border = { bottom: { style: "medium", color: { argb: "FF17365D" } } };
       });
       styleHeader(summaryHeader);
 
-      const totals = { assigned: 0, regular: 0, missed: 0, extra: 0, total: 0 };
+      const totals = { assigned: 0, regular: 0, extra: 0, total: 0 };
       teachersReport.forEach((entry) => {
         const teacher = entry.teacher || {};
         const summary = entry.summary || {};
         const row = summarySheet.addRow([
-          `${teacher.name || "Teacher"}${teacher.code ? ` (${teacher.code})` : ""}`,
+          teacher.name || "Teacher",
           summary.assigned || 0,
           summary.regular || 0,
-          summary.missed || 0,
           summary.extra || 0,
           summary.totalTaken || 0,
         ]);
-        ["assigned", "regular", "missed", "extra", "total"].forEach((key) => { totals[key] += Number(summary[key === "total" ? "totalTaken" : key] || 0); });
-        row.eachCell((cell) => {
-          cell.font = { size: 10, color: { argb: "FF1E293B" } };
-          cell.alignment = { vertical: "middle", horizontal: cell.col === 1 ? "left" : "center" };
-          if (metricFills[cell.col]) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: metricFills[cell.col] } };
-          cell.border = { bottom: { style: "hair", color: { argb: "FFE2E8F0" } } };
+        ["assigned", "regular", "extra", "total"].forEach((key) => { totals[key] += Number(summary[key === "total" ? "totalTaken" : key] || 0); });
+        row.eachCell((cell, columnNumber) => {
+          cell.font = { size: 10, bold: columnNumber > 1, color: { argb: metricFonts[columnNumber] || "FF1E293B" } };
+          cell.alignment = { vertical: "middle", horizontal: columnNumber === 1 ? "left" : "center" };
+          if (metricFills[columnNumber]) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: metricFills[columnNumber] } };
+          else if (row.number % 2 === 0) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F6FC" } };
+          cell.border = { bottom: { style: "hair", color: { argb: "FFD5E0EC" } } };
         });
       });
-      const totalRow = summarySheet.addRow(["All Teachers", totals.assigned, totals.regular, totals.missed, totals.extra, totals.total]);
+      const totalRow = summarySheet.addRow(["All Teachers", totals.assigned, totals.regular, totals.extra, totals.total]);
       totalRow.eachCell((cell) => {
-        cell.font = { bold: true, size: 10, color: { argb: "FF0F172A" } };
-        cell.border = { top: { style: "thin", color: { argb: "FF94A3B8" } } };
-        if (metricFills[cell.col]) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: metricFills[cell.col] } };
+        cell.font = { bold: true, size: 10, color: { argb: "FFFFFFFF" } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF17365D" } };
+        cell.border = { top: { style: "medium", color: { argb: "FF2563A6" } } };
       });
-      summarySheet.autoFilter = { from: "A3", to: `F${Math.max(3, teachersReport.length + 3)}` };
+      summarySheet.autoFilter = { from: "A3", to: `E${Math.max(3, teachersReport.length + 3)}` };
       summarySheet.views = [{ state: "frozen", ySplit: 3 }];
 
       const detailSheet = workbook.addWorksheet("Class Breakdown");
@@ -3706,25 +3710,25 @@ export default function DashboardPage() {
         { header: "Class", key: "class", width: 16 },
         { header: "Assigned", key: "assigned", width: 14 },
         { header: "Regular", key: "regular", width: 14 },
-        { header: "Missed", key: "missed", width: 14 },
         { header: "Extra", key: "extra", width: 14 },
       ];
-      const detailHeader = detailSheet.addRow(["Teacher", "Class", "Assigned", "Regular", "Missed", "Extra"]);
+      const detailHeader = detailSheet.addRow(["Teacher", "Class", "Assigned", "Regular", "Extra"]);
       styleHeader(detailHeader);
-      const detailFills = { 3: metricFills[2], 4: metricFills[3], 5: metricFills[4], 6: metricFills[5] };
+      const detailFills = { 3: metricFills[2], 4: metricFills[3], 5: metricFills[4] };
       teachersReport.forEach((entry) => {
         const teacherName = entry.teacher?.name || "Teacher";
         (entry.classes || []).forEach((item) => {
-          const row = detailSheet.addRow([teacherName, item.class, item.assigned || 0, item.regular || 0, item.missed || 0, item.extra || 0]);
-          row.eachCell((cell) => {
-            cell.font = { size: 10, color: { argb: "FF1E293B" } };
-            cell.alignment = { vertical: "middle", horizontal: cell.col <= 2 ? "left" : "center" };
-            if (detailFills[cell.col]) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: detailFills[cell.col] } };
-            cell.border = { bottom: { style: "hair", color: { argb: "FFE2E8F0" } } };
+          const row = detailSheet.addRow([teacherName, item.class, item.assigned || 0, item.regular || 0, item.extra || 0]);
+          row.eachCell((cell, columnNumber) => {
+            cell.font = { size: 10, bold: columnNumber > 2, color: { argb: metricFonts[columnNumber] || "FF1E293B" } };
+            cell.alignment = { vertical: "middle", horizontal: columnNumber <= 2 ? "left" : "center" };
+            if (detailFills[columnNumber]) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: detailFills[columnNumber] } };
+            else if (row.number % 2 === 0) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F6FC" } };
+            cell.border = { bottom: { style: "hair", color: { argb: "FFD5E0EC" } } };
           });
         });
       });
-      detailSheet.autoFilter = { from: "A1", to: `F${Math.max(1, detailSheet.rowCount)}` };
+      detailSheet.autoFilter = { from: "A1", to: `E${Math.max(1, detailSheet.rowCount)}` };
       detailSheet.views = [{ state: "frozen", ySplit: 1 }];
 
       const buffer = await workbook.xlsx.writeBuffer();
@@ -3732,7 +3736,7 @@ export default function DashboardPage() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `teacher_session_overview_${teacherAnalyticsFromDate}_${teacherAnalyticsToDate}.xlsx`;
+      link.download = `teacher_session_overview_${formatReportDate(teacherAnalyticsFromDate)}_${formatReportDate(teacherAnalyticsToDate)}.xlsx`;
       link.click();
       window.URL.revokeObjectURL(url);
     } catch (err) {
@@ -5251,8 +5255,11 @@ export default function DashboardPage() {
                             })}
                           </div></div>}
                       <div className="overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-sm">
-                        <div className="border-b border-violet-100 bg-gradient-to-r from-violet-950 to-indigo-900 px-4 py-4 text-white sm:px-5">
+                        <div className="flex items-center justify-between gap-3 border-b border-violet-100 bg-gradient-to-r from-violet-950 to-indigo-900 px-4 py-3 text-white sm:px-5">
                           <h3 className="text-sm font-black sm:text-base">Teacher Overview</h3>
+                          <button onClick={downloadAllTeacherAnalyticsExcel} disabled={teacherAnalyticsExportLoading || !teacherAnalyticsFromDate || !teacherAnalyticsToDate} className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-white/15 px-3 py-2 text-[10px] font-black text-white transition-colors hover:bg-white/25 disabled:cursor-wait disabled:opacity-60">
+                            {teacherAnalyticsExportLoading ? "Preparing…" : "Download Excel"}
+                          </button>
                         </div>
                         <div className="space-y-4 p-4 sm:p-5">
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -5268,11 +5275,6 @@ export default function DashboardPage() {
                             <label className="text-[10px] font-black uppercase tracking-wider text-gray-400">To date
                               <input type="date" value={teacherAnalyticsToDate} min={teacherAnalyticsFromDate || undefined} max={getIstDateString()} onChange={(event) => setTeacherAnalyticsToDate(event.target.value)} className="mt-1.5 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-bold normal-case tracking-normal text-gray-800 outline-none focus:border-violet-400" />
                             </label>
-                          </div>
-                          <div className="flex justify-end">
-                            <button onClick={downloadAllTeacherAnalyticsExcel} disabled={teacherAnalyticsExportLoading || !teacherAnalyticsFromDate || !teacherAnalyticsToDate} className="inline-flex items-center gap-2 rounded-xl bg-violet-700 px-4 py-2.5 text-xs font-black text-white transition-colors hover:bg-violet-800 disabled:cursor-wait disabled:opacity-60">
-                              {teacherAnalyticsExportLoading ? "Preparing…" : "Download Excel"}
-                            </button>
                           </div>
                           {teacherAnalyticsExportError && <p className="text-xs font-semibold text-red-600">{teacherAnalyticsExportError}</p>}
                           {!teacherAnalyticsId ? <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 py-8 text-center text-xs font-semibold text-gray-400">Choose a teacher to see their overview.</div>
