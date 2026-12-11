@@ -9591,6 +9591,101 @@ if __name__ == "__main__":
                             "teacher_name_used": t_search_name
                         }
                     }
+                elif action == "get_teacher_session_analytics":
+                    teacher_id = str(data.get("teacherId") or "").strip()
+                    from_date = str(data.get("fromDate") or "").strip()
+                    to_date = str(data.get("toDate") or "").strip()
+
+                    try:
+                        start_dt = dt.strptime(from_date, "%Y-%m-%d").date()
+                        end_dt = dt.strptime(to_date, "%Y-%m-%d").date()
+                    except ValueError:
+                        result = {"success": False, "message": "Choose a valid date range."}
+                    else:
+                        if not teacher_id:
+                            result = {"success": False, "message": "Choose a teacher."}
+                        elif end_dt < start_dt:
+                            result = {"success": False, "message": "The end date must be on or after the start date."}
+                        else:
+                            c.execute("SELECT id, name, teacher_code FROM teachers WHERE CAST(id AS TEXT)=?", (teacher_id,))
+                            teacher_row = c.fetchone()
+                            if not teacher_row:
+                                result = {"success": False, "message": "Teacher not found."}
+                            else:
+                                actual_teacher_id, teacher_name, teacher_code = teacher_row
+                                class_stats = {}
+                                c.execute("""
+                                    SELECT class, weekday, period_label
+                                    FROM timetable
+                                    WHERE teacher_id=?
+                                    ORDER BY class, weekday, period_label
+                                """, (actual_teacher_id,))
+                                timetable_rows = c.fetchall()
+                                expected_by_day = {}
+                                for class_name, weekday, period_label in timetable_rows:
+                                    expected_by_day.setdefault((str(class_name), int(weekday)), set()).add(str(period_label))
+                                    class_stats.setdefault(str(class_name), {"class": str(class_name), "assigned": 0, "taken": 0, "assignedTaken": 0, "missed": 0, "extra": 0})
+
+                                expected_sessions = set()
+                                cursor_date = start_dt
+                                today_dt = get_ist_now().date()
+                                while cursor_date <= end_dt and cursor_date <= today_dt:
+                                    weekday = cursor_date.weekday()
+                                    # Friday has no regular timetable sessions in this school.
+                                    if weekday != 4:
+                                        date_text = cursor_date.strftime("%Y-%m-%d")
+                                        for (class_name, assigned_weekday), periods in expected_by_day.items():
+                                            if assigned_weekday == weekday:
+                                                for period_label in periods:
+                                                    expected_sessions.add((date_text, class_name, period_label))
+                                                    class_stats[class_name]["assigned"] += 1
+                                    cursor_date += datetime.timedelta(days=1)
+
+                                c.execute("""
+                                    SELECT DISTINCT date, class, period
+                                    FROM period_attendance
+                                    WHERE teacher_id=? AND date BETWEEN ? AND ?
+                                """, (actual_teacher_id, from_date, to_date))
+                                taken_sessions = {
+                                    (str(row_date), str(class_name), str(period_label))
+                                    for row_date, class_name, period_label in c.fetchall()
+                                }
+                                for date_text, class_name, period_label in taken_sessions:
+                                    class_stats.setdefault(class_name, {"class": class_name, "assigned": 0, "taken": 0, "assignedTaken": 0, "missed": 0, "extra": 0})
+                                    class_stats[class_name]["taken"] += 1
+                                    if (date_text, class_name, period_label) in expected_sessions:
+                                        class_stats[class_name]["assignedTaken"] += 1
+
+                                c.execute("""
+                                    SELECT class, COUNT(*)
+                                    FROM extra_classes
+                                    WHERE teacher_id=? AND date BETWEEN ? AND ?
+                                    GROUP BY class
+                                """, (actual_teacher_id, from_date, to_date))
+                                for class_name, extra_count in c.fetchall():
+                                    class_name = str(class_name)
+                                    class_stats.setdefault(class_name, {"class": class_name, "assigned": 0, "taken": 0, "assignedTaken": 0, "missed": 0, "extra": 0})
+                                    class_stats[class_name]["extra"] = int(extra_count or 0)
+
+                                for stats in class_stats.values():
+                                    stats["missed"] = max(0, stats["assigned"] - stats["assignedTaken"])
+                                ordered_classes = sorted(class_stats.values(), key=lambda stats: (-stats["taken"], stats["class"].lower()))
+                                result = {
+                                    "success": True,
+                                    "teacher": {"id": actual_teacher_id, "name": teacher_name, "code": teacher_code},
+                                    "fromDate": from_date,
+                                    "toDate": to_date,
+                                    "summary": {
+                                        "assigned": sum(row["assigned"] for row in ordered_classes),
+                                        "taken": sum(row["taken"] for row in ordered_classes),
+                                        "assignedTaken": sum(row["assignedTaken"] for row in ordered_classes),
+                                        "missed": sum(row["missed"] for row in ordered_classes),
+                                        "extra": sum(row["extra"] for row in ordered_classes),
+                                        "teachingRate": round((sum(row["assignedTaken"] for row in ordered_classes) / sum(row["assigned"] for row in ordered_classes)) * 100) if sum(row["assigned"] for row in ordered_classes) else 0,
+                                    },
+                                    "classes": ordered_classes,
+                                }
+
                 elif action == "get_substitute_coordinators":
                     c.execute("SELECT value FROM system_settings WHERE key='authorized_substitute_coordinators'")
                     val_row = c.fetchone()

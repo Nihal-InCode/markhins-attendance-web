@@ -784,6 +784,12 @@ export default function DashboardPage() {
   const [sessionDetailsData, setSessionDetailsData] = useState({ timetable: [], sessionsByDay: [] });
   const [sessionDetailsLoading, setSessionDetailsLoading] = useState(false);
   const [sessionDetailsError, setSessionDetailsError] = useState("");
+  const [teacherAnalyticsId, setTeacherAnalyticsId] = useState("");
+  const [teacherAnalyticsFromDate, setTeacherAnalyticsFromDate] = useState(() => `${getIstDateString().slice(0, 7)}-01`);
+  const [teacherAnalyticsToDate, setTeacherAnalyticsToDate] = useState(getIstDateString());
+  const [teacherAnalyticsData, setTeacherAnalyticsData] = useState(null);
+  const [teacherAnalyticsLoading, setTeacherAnalyticsLoading] = useState(false);
+  const [teacherAnalyticsError, setTeacherAnalyticsError] = useState("");
   const [batchReport, setBatchReport] = useState(null);
   const [batchReportSpan, setBatchReportSpan] = useState(null);
   const [batchAdvanced, setBatchAdvanced] = useState(false);
@@ -2724,6 +2730,34 @@ export default function DashboardPage() {
       .catch(() => {});
     return () => { cancelled = true; };
   }, [activeTab, reportType, sessionDetailsClass]);
+
+  useEffect(() => {
+    if (activeTab !== "reports" || reportType !== "session_details" || !teacherAnalyticsId || !teacherAnalyticsFromDate || !teacherAnalyticsToDate) return;
+    let cancelled = false;
+    const loadTeacherAnalytics = async () => {
+      setTeacherAnalyticsLoading(true);
+      setTeacherAnalyticsError("");
+      setTeacherAnalyticsData(null);
+      try {
+        const params = new URLSearchParams({
+          teacherId: teacherAnalyticsId,
+          fromDate: teacherAnalyticsFromDate,
+          toDate: teacherAnalyticsToDate,
+        });
+        const response = await apiRequest(`/teacher-session-analytics?${params.toString()}`);
+        if (cancelled) return;
+        const analytics = response?.analytics || response;
+        if (analytics?.success === false) throw new Error(analytics.message || "Could not load this teacher's overview.");
+        setTeacherAnalyticsData(analytics);
+      } catch (err) {
+        if (!cancelled) setTeacherAnalyticsError(err.message || "Could not load this teacher's overview.");
+      } finally {
+        if (!cancelled) setTeacherAnalyticsLoading(false);
+      }
+    };
+    loadTeacherAnalytics();
+    return () => { cancelled = true; };
+  }, [activeTab, reportType, teacherAnalyticsId, teacherAnalyticsFromDate, teacherAnalyticsToDate]);
 
   useEffect(() => {
     const isSyllabusTab = activeTab === "syllabus_management" || activeTab === "syllabus_overview" || activeTab === "my_syllabus" || (activeTab === "reports" && reportType === "syllabus");
@@ -5091,6 +5125,50 @@ export default function DashboardPage() {
                               </div>;
                             })}
                           </div></div>}
+                      <div className="overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-sm">
+                        <div className="border-b border-violet-100 bg-gradient-to-r from-violet-950 to-indigo-900 px-4 py-4 text-white sm:px-5">
+                          <h3 className="text-sm font-black sm:text-base">Teacher Overview</h3>
+                          <p className="mt-1 text-[10px] text-violet-100/80 sm:text-xs">A separate date range report for assigned, taken, missed, and extra classes.</p>
+                        </div>
+                        <div className="space-y-4 p-4 sm:p-5">
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            <label className="text-[10px] font-black uppercase tracking-wider text-gray-400">Teacher
+                              <select value={teacherAnalyticsId} onChange={(event) => setTeacherAnalyticsId(event.target.value)} className="mt-1.5 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-bold normal-case tracking-normal text-gray-800 outline-none focus:border-violet-400">
+                                <option value="">Select a teacher</option>
+                                {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}{teacher.teacher_code ? ` (${teacher.teacher_code})` : ""}</option>)}
+                              </select>
+                            </label>
+                            <label className="text-[10px] font-black uppercase tracking-wider text-gray-400">From date
+                              <input type="date" value={teacherAnalyticsFromDate} max={teacherAnalyticsToDate || getIstDateString()} onChange={(event) => setTeacherAnalyticsFromDate(event.target.value)} className="mt-1.5 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-bold normal-case tracking-normal text-gray-800 outline-none focus:border-violet-400" />
+                            </label>
+                            <label className="text-[10px] font-black uppercase tracking-wider text-gray-400">To date
+                              <input type="date" value={teacherAnalyticsToDate} min={teacherAnalyticsFromDate || undefined} max={getIstDateString()} onChange={(event) => setTeacherAnalyticsToDate(event.target.value)} className="mt-1.5 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-bold normal-case tracking-normal text-gray-800 outline-none focus:border-violet-400" />
+                            </label>
+                          </div>
+                          <p className="text-[10px] leading-relaxed text-gray-400">Assigned periods are calculated from the timetable for the selected dates (Fridays excluded). Taken counts regular class sessions recorded under this teacher, including substitute periods. Missed counts assigned timetable periods without a record for this teacher. Extra classes are counted separately.</p>
+                          {!teacherAnalyticsId ? <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 py-8 text-center text-xs font-semibold text-gray-400">Choose a teacher to see their overview.</div>
+                            : teacherAnalyticsLoading ? <div className="rounded-xl bg-violet-50 py-8 text-center text-xs font-bold text-violet-500">Loading teacher overview…</div>
+                              : teacherAnalyticsError ? <div className="rounded-xl bg-red-50 p-4 text-xs font-bold text-red-600">{teacherAnalyticsError}</div>
+                                : teacherAnalyticsData && <div className="space-y-4">
+                                  <p className="text-xs font-black text-gray-700">{teacherAnalyticsData.teacher?.name}{teacherAnalyticsData.teacher?.code ? <span className="ml-2 font-bold text-gray-400">{teacherAnalyticsData.teacher.code}</span> : null}</p>
+                                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+                                    {[
+                                      { label: "Assigned periods", value: teacherAnalyticsData.summary?.assigned || 0, style: "border-blue-100 bg-blue-50 text-blue-800" },
+                                      { label: "Classes taken", value: teacherAnalyticsData.summary?.taken || 0, style: "border-emerald-100 bg-emerald-50 text-emerald-800" },
+                                      { label: "Missed classes", value: teacherAnalyticsData.summary?.missed || 0, style: "border-rose-100 bg-rose-50 text-rose-800" },
+                                      { label: "Extra classes", value: teacherAnalyticsData.summary?.extra || 0, style: "border-amber-100 bg-amber-50 text-amber-800" },
+                                      { label: "Teaching rate", value: `${teacherAnalyticsData.summary?.teachingRate || 0}%`, style: "border-violet-100 bg-violet-50 text-violet-800" },
+                                    ].map((item) => <div key={item.label} className={`rounded-xl border p-3 ${item.style}`}><p className="text-[9px] font-black uppercase tracking-wider opacity-70">{item.label}</p><p className="mt-1 text-2xl font-black">{item.value}</p></div>)}
+                                  </div>
+                                  <div className="overflow-x-auto rounded-xl border border-gray-100">
+                                    <table className="w-full min-w-[540px] text-left text-xs">
+                                      <thead className="bg-gray-50 text-[9px] font-black uppercase tracking-wider text-gray-400"><tr><th className="px-3 py-2.5">Rank</th><th className="px-3 py-2.5">Class</th><th className="px-3 py-2.5 text-right">Assigned</th><th className="px-3 py-2.5 text-right">Taken</th><th className="px-3 py-2.5 text-right">Missed</th><th className="px-3 py-2.5 text-right">Extra</th></tr></thead>
+                                      <tbody>{(teacherAnalyticsData.classes || []).length ? teacherAnalyticsData.classes.map((item, index) => <tr key={item.class} className="border-t border-gray-50"><td className="px-3 py-2.5 font-bold text-gray-400">{index + 1}</td><td className="px-3 py-2.5 font-black text-gray-800">{item.class}</td><td className="px-3 py-2.5 text-right font-semibold text-blue-700">{item.assigned}</td><td className="px-3 py-2.5 text-right font-semibold text-emerald-700">{item.taken}</td><td className="px-3 py-2.5 text-right font-semibold text-rose-700">{item.missed}</td><td className="px-3 py-2.5 text-right font-semibold text-amber-700">{item.extra}</td></tr>) : <tr><td colSpan={6} className="px-3 py-6 text-center font-semibold text-gray-400">No timetable assignments or extra classes in this date range.</td></tr>}</tbody>
+                                    </table>
+                                  </div>
+                                </div>}
+                        </div>
+                      </div>
                     </section>
                   );
                 })()}
