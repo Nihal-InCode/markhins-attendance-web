@@ -3742,7 +3742,7 @@ export default function DashboardPage() {
       const reportStart = new Date(`${teacherAnalyticsFromDate}T00:00:00Z`);
       const reportEnd = new Date(`${teacherAnalyticsToDate}T00:00:00Z`);
       const today = new Date(`${getIstDateString()}T00:00:00Z`);
-      const teachersReport = report.teachers.map((entry) => {
+      const teachersReport = report.teachers.filter((entry) => !isNonTeacherAdmin(entry.teacher)).map((entry) => {
         const excludedByClass = {};
         teacherAnalyticsStudyLeaveExclusions.forEach((exclusion) => {
           const rows = (timetableByClass[exclusion.className] || []).filter((row) => String(row.teacherId) === String(entry.teacher?.id));
@@ -5449,7 +5449,7 @@ export default function DashboardPage() {
                             <label className="text-[10px] font-black uppercase tracking-wider text-gray-400">Teacher
                               <select value={teacherAnalyticsId} onChange={(event) => setTeacherAnalyticsId(event.target.value)} className="mt-1.5 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-bold normal-case tracking-normal text-gray-800 outline-none focus:border-violet-400">
                                 <option value="">Select a teacher</option>
-                                {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}{teacher.teacher_code ? ` (${teacher.teacher_code})` : ""}</option>)}
+                                {teachers.filter((teacher) => !isNonTeacherAdmin(teacher)).map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}{teacher.teacher_code ? ` (${teacher.teacher_code})` : ""}</option>)}
                               </select>
                             </label>
                             <label className="text-[10px] font-black uppercase tracking-wider text-gray-400">From date
