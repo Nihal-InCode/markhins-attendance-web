@@ -792,6 +792,65 @@ export default function DashboardPage() {
   const [teacherAnalyticsError, setTeacherAnalyticsError] = useState("");
   const [teacherAnalyticsExportLoading, setTeacherAnalyticsExportLoading] = useState(false);
   const [teacherAnalyticsExportError, setTeacherAnalyticsExportError] = useState("");
+  const [teacherAnalyticsAdvancedOpen, setTeacherAnalyticsAdvancedOpen] = useState(false);
+  const [teacherAnalyticsStudyLeaveClasses, setTeacherAnalyticsStudyLeaveClasses] = useState([]);
+  const [teacherAnalyticsStudyLeaveConfig, setTeacherAnalyticsStudyLeaveConfig] = useState({});
+  const [teacherAnalyticsClassTimetables, setTeacherAnalyticsClassTimetables] = useState({});
+  const teacherAnalyticsStudyLeaveExclusions = useMemo(() => teacherAnalyticsStudyLeaveClasses.flatMap((className) => {
+    const config = teacherAnalyticsStudyLeaveConfig[className] || {};
+    return config.fromDate && config.toDate && config.fromDate <= config.toDate
+      ? [{ className, fromDate: config.fromDate, toDate: config.toDate }]
+      : [];
+  }), [teacherAnalyticsStudyLeaveClasses, teacherAnalyticsStudyLeaveConfig]);
+  const teacherAnalyticsStudyLeaveCounts = useMemo(() => {
+    const periodsByClass = {};
+    const overallStart = teacherAnalyticsFromDate ? new Date(`${teacherAnalyticsFromDate}T00:00:00Z`) : null;
+    const today = new Date(`${getIstDateString()}T00:00:00Z`);
+    for (const exclusion of teacherAnalyticsStudyLeaveExclusions) {
+      const classKey = exclusion.className.trim().toUpperCase();
+      const rows = teacherAnalyticsClassTimetables[exclusion.className] || [];
+      const matchingRows = rows.filter((row) => String(row.teacherId) === String(teacherAnalyticsId));
+      const start = new Date(`${exclusion.fromDate}T00:00:00Z`);
+      const end = new Date(`${exclusion.toDate}T00:00:00Z`);
+      if (overallStart && start < overallStart) start.setTime(overallStart.getTime());
+      const overallEnd = teacherAnalyticsToDate ? new Date(`${teacherAnalyticsToDate}T00:00:00Z`) : today;
+      if (end > overallEnd) end.setTime(overallEnd.getTime());
+      if (end > today) end.setTime(today.getTime());
+      if (start > end) continue;
+
+      const periodsOnWeekday = new Map();
+      matchingRows.forEach((row) => {
+        const weekday = Number(row.weekday);
+        if (weekday === 4) return;
+        if (!periodsOnWeekday.has(weekday)) periodsOnWeekday.set(weekday, new Set());
+        periodsOnWeekday.get(weekday).add(String(row.period));
+      });
+      let excluded = 0;
+      const cursor = new Date(start);
+      while (cursor <= end) {
+        const weekday = (cursor.getUTCDay() + 6) % 7;
+        if (weekday !== 4) excluded += periodsOnWeekday.get(weekday)?.size || 0;
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+      }
+      periodsByClass[classKey] = (periodsByClass[classKey] || 0) + excluded;
+    }
+    return periodsByClass;
+  }, [teacherAnalyticsStudyLeaveExclusions, teacherAnalyticsClassTimetables, teacherAnalyticsId, teacherAnalyticsFromDate, teacherAnalyticsToDate]);
+  const teacherAnalyticsAdjustedData = useMemo(() => {
+    if (!teacherAnalyticsData) return null;
+    const classesAdjusted = (teacherAnalyticsData.classes || []).map((item) => {
+      const assigned = Math.max(0, Number(item.assigned || 0) - (teacherAnalyticsStudyLeaveCounts[String(item.class).trim().toUpperCase()] || 0));
+      const regular = Number(item.regular || 0);
+      return { ...item, assigned, missed: Math.max(0, assigned - regular) };
+    });
+    const assigned = Math.max(0, Number(teacherAnalyticsData.summary?.assigned || 0) - Object.values(teacherAnalyticsStudyLeaveCounts).reduce((sum, count) => sum + count, 0));
+    const regular = Number(teacherAnalyticsData.summary?.regular || 0);
+    return {
+      ...teacherAnalyticsData,
+      classes: classesAdjusted,
+      summary: { ...teacherAnalyticsData.summary, assigned, missed: Math.max(0, assigned - regular) },
+    };
+  }, [teacherAnalyticsData, teacherAnalyticsStudyLeaveCounts]);
   const [batchReport, setBatchReport] = useState(null);
   const [batchReportSpan, setBatchReportSpan] = useState(null);
   const [batchAdvanced, setBatchAdvanced] = useState(false);
@@ -2739,7 +2798,6 @@ export default function DashboardPage() {
     const loadTeacherAnalytics = async () => {
       setTeacherAnalyticsLoading(true);
       setTeacherAnalyticsError("");
-      setTeacherAnalyticsData(null);
       try {
         const params = new URLSearchParams({
           teacherId: teacherAnalyticsId,
@@ -2760,6 +2818,22 @@ export default function DashboardPage() {
     loadTeacherAnalytics();
     return () => { cancelled = true; };
   }, [activeTab, reportType, teacherAnalyticsId, teacherAnalyticsFromDate, teacherAnalyticsToDate]);
+
+  useEffect(() => {
+    if (activeTab !== "reports" || reportType !== "session_details" || teacherAnalyticsStudyLeaveClasses.length === 0) return;
+    let cancelled = false;
+    Promise.all(teacherAnalyticsStudyLeaveClasses.map(async (className) => {
+      try {
+        const timetable = await getTimetable(className);
+        return [className, Array.isArray(timetable) ? timetable : (Array.isArray(timetable?.data) ? timetable.data : [])];
+      } catch {
+        return [className, []];
+      }
+    })).then((entries) => {
+      if (!cancelled) setTeacherAnalyticsClassTimetables((current) => ({ ...current, ...Object.fromEntries(entries) }));
+    });
+    return () => { cancelled = true; };
+  }, [activeTab, reportType, teacherAnalyticsStudyLeaveClasses]);
 
   useEffect(() => {
     const isSyllabusTab = activeTab === "syllabus_management" || activeTab === "syllabus_overview" || activeTab === "my_syllabus" || (activeTab === "reports" && reportType === "syllabus");
@@ -3619,22 +3693,100 @@ export default function DashboardPage() {
     }
   }
 
+  const toggleTeacherAnalyticsStudyLeaveClass = (className) => {
+    if (teacherAnalyticsStudyLeaveClasses.includes(className)) {
+      setTeacherAnalyticsStudyLeaveClasses((current) => current.filter((item) => item !== className));
+      setTeacherAnalyticsStudyLeaveConfig((current) => {
+        const next = { ...current };
+        delete next[className];
+        return next;
+      });
+      return;
+    }
+    setTeacherAnalyticsStudyLeaveClasses((current) => [...current, className]);
+    setTeacherAnalyticsStudyLeaveConfig((current) => ({
+      ...current,
+      [className]: current[className] || { fromDate: teacherAnalyticsFromDate, toDate: teacherAnalyticsToDate },
+    }));
+  };
+
+  const updateTeacherAnalyticsStudyLeaveConfig = (className, field, value) => {
+    setTeacherAnalyticsStudyLeaveConfig((current) => {
+      const previous = current[className] || {};
+      const next = { ...previous, [field]: value };
+      if (field === "fromDate" && next.toDate && value > next.toDate) next.toDate = value;
+      if (field === "toDate" && next.fromDate && value < next.fromDate) next.fromDate = value;
+      return { ...current, [className]: next };
+    });
+  };
+
   async function downloadAllTeacherAnalyticsExcel() {
     setTeacherAnalyticsExportLoading(true);
     setTeacherAnalyticsExportError("");
     try {
-      const params = new URLSearchParams({ fromDate: teacherAnalyticsFromDate, toDate: teacherAnalyticsToDate });
+      const params = new URLSearchParams({
+        fromDate: teacherAnalyticsFromDate,
+        toDate: teacherAnalyticsToDate,
+      });
       const response = await apiRequest(`/teacher-session-analytics/all?${params.toString()}`);
       const report = response?.teachers ? response : response?.data;
       if (report?.success === false || !Array.isArray(report?.teachers)) {
         throw new Error(report?.message || "Could not create the teacher report.");
       }
 
+      const timetableEntries = await Promise.all(teacherAnalyticsStudyLeaveExclusions.map(async (exclusion) => {
+        const rows = await getTimetable(exclusion.className);
+        return [exclusion.className, Array.isArray(rows) ? rows : (Array.isArray(rows?.data) ? rows.data : [])];
+      }));
+      const timetableByClass = Object.fromEntries(timetableEntries);
+      const reportStart = new Date(`${teacherAnalyticsFromDate}T00:00:00Z`);
+      const reportEnd = new Date(`${teacherAnalyticsToDate}T00:00:00Z`);
+      const today = new Date(`${getIstDateString()}T00:00:00Z`);
+      const teachersReport = report.teachers.map((entry) => {
+        const excludedByClass = {};
+        teacherAnalyticsStudyLeaveExclusions.forEach((exclusion) => {
+          const rows = (timetableByClass[exclusion.className] || []).filter((row) => String(row.teacherId) === String(entry.teacher?.id));
+          const periodsByWeekday = new Map();
+          rows.forEach((row) => {
+            const weekday = Number(row.weekday);
+            if (weekday === 4) return;
+            if (!periodsByWeekday.has(weekday)) periodsByWeekday.set(weekday, new Set());
+            periodsByWeekday.get(weekday).add(String(row.period));
+          });
+          const start = new Date(`${exclusion.fromDate}T00:00:00Z`);
+          const end = new Date(`${exclusion.toDate}T00:00:00Z`);
+          if (start < reportStart) start.setTime(reportStart.getTime());
+          if (end > reportEnd) end.setTime(reportEnd.getTime());
+          if (end > today) end.setTime(today.getTime());
+          if (start > end) return;
+          let excluded = 0;
+          const cursor = new Date(start);
+          while (cursor <= end) {
+            const weekday = (cursor.getUTCDay() + 6) % 7;
+            if (weekday !== 4) excluded += periodsByWeekday.get(weekday)?.size || 0;
+            cursor.setUTCDate(cursor.getUTCDate() + 1);
+          }
+          const key = exclusion.className.trim().toUpperCase();
+          excludedByClass[key] = (excludedByClass[key] || 0) + excluded;
+        });
+
+        const adjustedClasses = (entry.classes || []).map((item) => {
+          const assigned = Math.max(0, Number(item.assigned || 0) - (excludedByClass[String(item.class).trim().toUpperCase()] || 0));
+          return { ...item, assigned, missed: Math.max(0, assigned - Number(item.regular || 0)) };
+        });
+        const assigned = adjustedClasses.reduce((sum, item) => sum + Number(item.assigned || 0), 0);
+        const regular = Number(entry.summary?.regular || 0);
+        return {
+          ...entry,
+          classes: adjustedClasses,
+          summary: { ...entry.summary, assigned, missed: Math.max(0, assigned - regular) },
+        };
+      });
+
       const ExcelJS = await import("exceljs");
       const workbook = new ExcelJS.Workbook();
       workbook.creator = "Attendance Console";
       workbook.subject = "Teacher session overview";
-      const teachersReport = report.teachers;
       const formatReportDate = (value) => {
         const [year, month, day] = String(value || "").split("-");
         return year && month && day ? `${day}-${month}-${year}` : value;
@@ -5200,7 +5352,7 @@ export default function DashboardPage() {
                     <section className="space-y-5" style={{ overflowAnchor: "none" }}>
                       <div className="rounded-2xl bg-gradient-to-r from-cyan-900 to-teal-800 px-3 py-3 text-white shadow-sm sm:px-5 sm:py-4">
                         <div className="flex items-center justify-between gap-2.5">
-                          <div className="min-w-0"><h2 className="truncate text-base font-black sm:text-lg">Session Details</h2><p className="mt-0.5 hidden text-[11px] text-white/70 sm:block">Recorded classes and the teachers who took them</p></div>
+                          <div className="min-w-0"><h2 className="truncate text-base font-black sm:text-lg">Session Data</h2></div>
                           <div className="flex shrink-0 items-center gap-1 rounded-xl border border-white/15 bg-white/10 p-1">
                             <button onClick={() => shiftSessionDetailsWeek(-1)} className="flex h-8 w-8 items-center justify-center rounded-lg text-sm font-black hover:bg-white/10" aria-label="Previous week">←</button>
                             <span className="min-w-[104px] text-center text-[10px] font-black sm:min-w-32 sm:text-xs">{weekLabel}</span>
@@ -5257,11 +5409,43 @@ export default function DashboardPage() {
                       <div className="overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-sm">
                         <div className="flex items-center justify-between gap-3 border-b border-violet-100 bg-gradient-to-r from-violet-950 to-indigo-900 px-4 py-3 text-white sm:px-5">
                           <h3 className="text-sm font-black sm:text-base">Teacher Overview</h3>
-                          <button onClick={downloadAllTeacherAnalyticsExcel} disabled={teacherAnalyticsExportLoading || !teacherAnalyticsFromDate || !teacherAnalyticsToDate} className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-white/15 px-3 py-2 text-[10px] font-black text-white transition-colors hover:bg-white/25 disabled:cursor-wait disabled:opacity-60">
-                            {teacherAnalyticsExportLoading ? "Preparing…" : "Download Excel"}
-                          </button>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <button onClick={() => setTeacherAnalyticsAdvancedOpen((open) => !open)} aria-expanded={teacherAnalyticsAdvancedOpen} className="rounded-lg border border-white/20 px-3 py-2 text-[10px] font-black text-white transition-colors hover:bg-white/10">Advance</button>
+                            <button onClick={downloadAllTeacherAnalyticsExcel} disabled={teacherAnalyticsExportLoading || !teacherAnalyticsFromDate || !teacherAnalyticsToDate} className="inline-flex items-center gap-2 rounded-lg bg-white/15 px-3 py-2 text-[10px] font-black text-white transition-colors hover:bg-white/25 disabled:cursor-wait disabled:opacity-60">
+                              {teacherAnalyticsExportLoading ? "Preparing…" : "Download Excel"}
+                            </button>
+                          </div>
                         </div>
                         <div className="space-y-4 p-4 sm:p-5">
+                          {teacherAnalyticsAdvancedOpen && <div className="space-y-4 rounded-xl border border-violet-100 bg-violet-50/50 p-3 sm:p-4">
+                            <div>
+                              <h4 className="mb-2 text-[10px] font-black uppercase tracking-wider text-violet-800">Step 1 · Select classes</h4>
+                              <div className="grid max-h-36 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 lg:grid-cols-4">
+                                {classes.map((cls) => {
+                                  const className = String(cls?.name || cls?.class || cls?.id || cls);
+                                  return <label key={className} className="flex cursor-pointer items-center gap-2 rounded-lg border border-violet-100 bg-white px-2.5 py-2 text-xs font-bold text-gray-700">
+                                    <input type="checkbox" checked={teacherAnalyticsStudyLeaveClasses.includes(className)} onChange={() => toggleTeacherAnalyticsStudyLeaveClass(className)} className="h-4 w-4 accent-violet-700" />
+                                    <span className="truncate">{className}</span>
+                                  </label>;
+                                })}
+                              </div>
+                            </div>
+                            {teacherAnalyticsStudyLeaveClasses.length > 0 && <div className="space-y-2.5">
+                              <h4 className="text-[10px] font-black uppercase tracking-wider text-violet-800">Step 2 · Set date ranges</h4>
+                              {teacherAnalyticsStudyLeaveClasses.map((className) => {
+                                const config = teacherAnalyticsStudyLeaveConfig[className] || {};
+                                return <div key={className} className="grid grid-cols-1 gap-2 rounded-lg border border-violet-100 bg-white p-3 sm:grid-cols-2 lg:grid-cols-3 lg:items-end">
+                                  <p className="text-xs font-black text-gray-800 lg:pb-2">{className}</p>
+                                  <label className="text-[9px] font-black uppercase tracking-wider text-gray-400">From
+                                    <input type="date" value={config.fromDate || ""} max={config.toDate || undefined} onChange={(event) => updateTeacherAnalyticsStudyLeaveConfig(className, "fromDate", event.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-bold normal-case tracking-normal text-gray-700" />
+                                  </label>
+                                  <label className="text-[9px] font-black uppercase tracking-wider text-gray-400">To
+                                    <input type="date" value={config.toDate || ""} min={config.fromDate || undefined} onChange={(event) => updateTeacherAnalyticsStudyLeaveConfig(className, "toDate", event.target.value)} className="mt-1 w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-bold normal-case tracking-normal text-gray-700" />
+                                  </label>
+                                </div>;
+                              })}
+                            </div>}
+                          </div>}
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                             <label className="text-[10px] font-black uppercase tracking-wider text-gray-400">Teacher
                               <select value={teacherAnalyticsId} onChange={(event) => setTeacherAnalyticsId(event.target.value)} className="mt-1.5 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-bold normal-case tracking-normal text-gray-800 outline-none focus:border-violet-400">
@@ -5278,22 +5462,25 @@ export default function DashboardPage() {
                           </div>
                           {teacherAnalyticsExportError && <p className="text-xs font-semibold text-red-600">{teacherAnalyticsExportError}</p>}
                           {!teacherAnalyticsId ? <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 py-8 text-center text-xs font-semibold text-gray-400">Choose a teacher to see their overview.</div>
-                            : teacherAnalyticsLoading ? <div className="rounded-xl bg-violet-50 py-8 text-center text-xs font-bold text-violet-500">Loading teacher overview…</div>
+                            : teacherAnalyticsLoading && !teacherAnalyticsData ? <div className="rounded-xl bg-violet-50 py-8 text-center text-xs font-bold text-violet-500">Loading teacher overview…</div>
                               : teacherAnalyticsError ? <div className="rounded-xl bg-red-50 p-4 text-xs font-bold text-red-600">{teacherAnalyticsError}</div>
-                                : teacherAnalyticsData && <div className="space-y-4">
-                                  <p className="text-xs font-black text-gray-700">{teacherAnalyticsData.teacher?.name}{teacherAnalyticsData.teacher?.code ? <span className="ml-2 font-bold text-gray-400">{teacherAnalyticsData.teacher.code}</span> : null}</p>
+                                : teacherAnalyticsAdjustedData && <div className="space-y-4">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <p className="text-xs font-black text-gray-700">{teacherAnalyticsAdjustedData.teacher?.name}{teacherAnalyticsAdjustedData.teacher?.code ? <span className="ml-2 font-bold text-gray-400">{teacherAnalyticsAdjustedData.teacher.code}</span> : null}</p>
+                                    {teacherAnalyticsLoading && <span className="text-[10px] font-semibold text-violet-500">Updating…</span>}
+                                  </div>
                                   <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                                     {[
-                                      { label: "Assigned periods", value: teacherAnalyticsData.summary?.assigned || 0, style: "border-blue-100 bg-blue-50 text-blue-800" },
-                                      { label: "Regular classes", value: teacherAnalyticsData.summary?.regular || 0, style: "border-emerald-100 bg-emerald-50 text-emerald-800" },
-                                      { label: "Extra classes", value: teacherAnalyticsData.summary?.extra || 0, style: "border-amber-100 bg-amber-50 text-amber-800" },
-                                      { label: "Total taken", value: teacherAnalyticsData.summary?.totalTaken || 0, style: "border-violet-100 bg-violet-50 text-violet-800" },
+                                      { label: "Assigned periods", value: teacherAnalyticsAdjustedData.summary?.assigned || 0, style: "border-blue-100 bg-blue-50 text-blue-800" },
+                                      { label: "Regular classes", value: teacherAnalyticsAdjustedData.summary?.regular || 0, style: "border-emerald-100 bg-emerald-50 text-emerald-800" },
+                                      { label: "Extra classes", value: teacherAnalyticsAdjustedData.summary?.extra || 0, style: "border-amber-100 bg-amber-50 text-amber-800" },
+                                      { label: "Total taken", value: teacherAnalyticsAdjustedData.summary?.totalTaken || 0, style: "border-violet-100 bg-violet-50 text-violet-800" },
                                     ].map((item) => <div key={item.label} className={`rounded-xl border p-3 ${item.style}`}><p className="text-[9px] font-black uppercase tracking-wider opacity-70">{item.label}</p><p className="mt-1 text-2xl font-black">{item.value}</p></div>)}
                                   </div>
                                   <div className="overflow-x-auto rounded-xl border border-gray-100">
                                     <table className="w-full min-w-[540px] text-left text-xs">
                                       <thead className="bg-gray-50 text-[9px] font-black uppercase tracking-wider text-gray-400"><tr><th className="px-3 py-2.5">Rank</th><th className="px-3 py-2.5">Class</th><th className="px-3 py-2.5 text-right">Assigned</th><th className="px-3 py-2.5 text-right">Regular</th><th className="px-3 py-2.5 text-right">Missed</th><th className="px-3 py-2.5 text-right">Extra</th></tr></thead>
-                                      <tbody>{(teacherAnalyticsData.classes || []).length ? teacherAnalyticsData.classes.map((item, index) => <tr key={item.class} className="border-t border-gray-50"><td className="px-3 py-2.5 font-bold text-gray-400">{index + 1}</td><td className="px-3 py-2.5 font-black text-gray-800">{item.class}</td><td className="px-3 py-2.5 text-right font-semibold text-blue-700">{item.assigned}</td><td className="px-3 py-2.5 text-right font-semibold text-emerald-700">{item.regular}</td><td className="px-3 py-2.5 text-right font-semibold text-rose-700">{item.missed}</td><td className="px-3 py-2.5 text-right font-semibold text-amber-700">{item.extra}</td></tr>) : <tr><td colSpan={6} className="px-3 py-6 text-center font-semibold text-gray-400">No timetable assignments or extra classes in this date range.</td></tr>}</tbody>
+                                      <tbody>{(teacherAnalyticsAdjustedData.classes || []).length ? teacherAnalyticsAdjustedData.classes.map((item, index) => <tr key={item.class} className="border-t border-gray-50"><td className="px-3 py-2.5 font-bold text-gray-400">{index + 1}</td><td className="px-3 py-2.5 font-black text-gray-800">{item.class}</td><td className="px-3 py-2.5 text-right font-semibold text-blue-700">{item.assigned}</td><td className="px-3 py-2.5 text-right font-semibold text-emerald-700">{item.regular}</td><td className="px-3 py-2.5 text-right font-semibold text-rose-700">{item.missed}</td><td className="px-3 py-2.5 text-right font-semibold text-amber-700">{item.extra}</td></tr>) : <tr><td colSpan={6} className="px-3 py-6 text-center font-semibold text-gray-400">No timetable assignments or extra classes in this date range.</td></tr>}</tbody>
                                     </table>
                                   </div>
                                 </div>}

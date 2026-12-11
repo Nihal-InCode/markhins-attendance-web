@@ -1328,7 +1328,8 @@ app.get('/teacher-session-analytics', authenticateToken, async (req, res) => {
             action: "get_teacher_session_analytics",
             teacherId,
             fromDate,
-            toDate
+            toDate,
+            studyLeaveExclusions: req.query.studyLeaveExclusions || "[]"
         });
         res.json(result);
     } catch (error) {
@@ -1341,7 +1342,8 @@ app.get('/teacher-session-analytics/all', authenticateToken, async (req, res) =>
         const result = await callPython({
             action: "get_all_teacher_session_analytics",
             fromDate: req.query.fromDate,
-            toDate: req.query.toDate
+            toDate: req.query.toDate,
+            studyLeaveExclusions: req.query.studyLeaveExclusions || "[]"
         });
         res.json(result);
     } catch (error) {

@@ -5737,10 +5737,37 @@ def handle_permission_summary(c, data):
     }
 
 
-def build_teacher_session_analytics(c, teacher_row, from_date, to_date):
+def build_teacher_session_analytics(c, teacher_row, from_date, to_date, study_leave_exclusions=None):
     teacher_id, teacher_name, teacher_code = teacher_row
     start_dt = dt.strptime(from_date, "%Y-%m-%d").date()
     end_dt = dt.strptime(to_date, "%Y-%m-%d").date()
+    study_leave_exclusions = study_leave_exclusions if isinstance(study_leave_exclusions, list) else []
+
+    # Apply the same selected class/date ranges to every teacher report. For each
+    # teacher, the excluded count is only their own timetable periods in that range.
+    study_leave_ranges = []
+    for exclusion in study_leave_exclusions:
+        if not isinstance(exclusion, dict):
+            continue
+        class_name = str(exclusion.get("className") or "").strip()
+        try:
+            exclusion_from = dt.strptime(str(exclusion.get("fromDate") or ""), "%Y-%m-%d").date()
+            exclusion_to = dt.strptime(str(exclusion.get("toDate") or ""), "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        range_start = max(exclusion_from, start_dt)
+        range_end = min(exclusion_to, end_dt)
+        if not class_name or range_start > range_end:
+            continue
+        study_leave_ranges.append((class_name.upper(), range_start, range_end))
+
+    def is_study_leave_date(date_text, class_name):
+        current_date = dt.strptime(date_text, "%Y-%m-%d").date()
+        return any(
+            range_class == class_name.strip().upper() and range_start <= current_date <= range_end
+            for range_class, range_start, range_end in study_leave_ranges
+        )
+
     class_stats = {}
     c.execute("""
         SELECT class, weekday, period_label
@@ -5764,7 +5791,8 @@ def build_teacher_session_analytics(c, teacher_row, from_date, to_date):
             for (class_name, assigned_weekday), periods in expected_by_day.items():
                 if assigned_weekday == weekday:
                     for period_label in periods:
-                        expected_sessions.add((date_text, class_name, period_label))
+                        if not is_study_leave_date(date_text, class_name):
+                            expected_sessions.add((date_text, class_name, period_label))
         cursor_date += datetime.timedelta(days=1)
 
     for _, class_name, _ in expected_sessions:
@@ -9672,6 +9700,12 @@ if __name__ == "__main__":
                     teacher_id = str(data.get("teacherId") or "").strip()
                     from_date = str(data.get("fromDate") or "").strip()
                     to_date = str(data.get("toDate") or "").strip()
+                    study_leave_exclusions = data.get("studyLeaveExclusions") or []
+                    if isinstance(study_leave_exclusions, str):
+                        try:
+                            study_leave_exclusions = json.loads(study_leave_exclusions)
+                        except (TypeError, ValueError):
+                            study_leave_exclusions = []
 
                     try:
                         dt.strptime(from_date, "%Y-%m-%d")
@@ -9689,12 +9723,18 @@ if __name__ == "__main__":
                             if not teacher_row:
                                 result = {"success": False, "message": "Teacher not found."}
                             else:
-                                analytics = build_teacher_session_analytics(c, teacher_row, from_date, to_date)
+                                analytics = build_teacher_session_analytics(c, teacher_row, from_date, to_date, study_leave_exclusions)
                                 result = {"success": True, "fromDate": from_date, "toDate": to_date, **analytics}
 
                 elif action == "get_all_teacher_session_analytics":
                     from_date = str(data.get("fromDate") or "").strip()
                     to_date = str(data.get("toDate") or "").strip()
+                    study_leave_exclusions = data.get("studyLeaveExclusions") or []
+                    if isinstance(study_leave_exclusions, str):
+                        try:
+                            study_leave_exclusions = json.loads(study_leave_exclusions)
+                        except (TypeError, ValueError):
+                            study_leave_exclusions = []
                     try:
                         dt.strptime(from_date, "%Y-%m-%d")
                         dt.strptime(to_date, "%Y-%m-%d")
@@ -9712,7 +9752,7 @@ if __name__ == "__main__":
                             """)
                             all_teacher_rows = c.fetchall()
                             analytics_rows = [
-                                build_teacher_session_analytics(c, teacher_row, from_date, to_date)
+                                build_teacher_session_analytics(c, teacher_row, from_date, to_date, study_leave_exclusions)
                                 for teacher_row in all_teacher_rows
                             ]
                             result = {
