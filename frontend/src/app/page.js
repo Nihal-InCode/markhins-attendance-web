@@ -3795,30 +3795,28 @@ export default function DashboardPage() {
       summarySheet.columns = [
         { header: "Teacher", key: "teacher", width: 30 },
         { header: "Assigned Periods", key: "assigned", width: 18 },
-        { header: "Regular Classes", key: "regular", width: 18 },
-        { header: "Extra Classes", key: "extra", width: 16 },
+        { header: "Regular Taken", key: "regularTaken", width: 25 },
         { header: "Total Taken", key: "total", width: 15 },
       ];
-      summarySheet.mergeCells("A1:E1");
+      summarySheet.mergeCells("A1:D1");
       summarySheet.getCell("A1").value = "Teacher Session Overview";
       summarySheet.getCell("A1").font = { name: "Aptos Display", size: 16, bold: true, color: { argb: "FFFFFFFF" } };
       summarySheet.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF17365D" } };
       summarySheet.getCell("A1").alignment = { vertical: "middle", horizontal: "center" };
       summarySheet.getRow(1).height = 30;
-      summarySheet.mergeCells("A2:E2");
+      summarySheet.mergeCells("A2:D2");
       summarySheet.getCell("A2").value = `${formatReportDate(teacherAnalyticsFromDate)} to ${formatReportDate(teacherAnalyticsToDate)}`;
       summarySheet.getCell("A2").font = { size: 10, color: { argb: "FF64748B" }, italic: true };
       summarySheet.getCell("A2").alignment = { horizontal: "center", vertical: "middle" };
-      const summaryHeader = summarySheet.addRow(["Teacher", "Assigned Periods", "Regular Classes", "Extra Classes", "Total Taken"]);
+      const summaryHeader = summarySheet.addRow(["Teacher", "Assigned Periods", "Regular Taken", "Total Taken"]);
       summaryHeader.height = 24;
 
       const metricFills = {
         2: "FFDCEBFF",
         3: "FFD9F5E8",
-        4: "FFFFEDC2",
-        5: "FFE8E1FF",
+        4: "FFE8E1FF",
       };
-      const metricFonts = { 2: "FF1D4ED8", 3: "FF047857", 4: "FFB45309", 5: "FF6D28D9" };
+      const metricFonts = { 2: "FF1D4ED8", 3: "FF047857", 4: "FF6D28D9" };
       const styleHeader = (row) => row.eachCell((cell, columnNumber) => {
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2563A6" } };
         cell.font = { bold: true, size: 10, color: { argb: "FFFFFFFF" } };
@@ -3827,18 +3825,27 @@ export default function DashboardPage() {
       });
       styleHeader(summaryHeader);
 
-      const totals = { assigned: 0, regular: 0, extra: 0, total: 0 };
+      const setRegularTakenCell = (cell, regular, extra) => {
+        const richText = [{ text: String(regular || 0), options: { bold: true, color: "FF047857" } }];
+        if (Number(extra) > 0) {
+          richText.push(
+            { text: " + ", options: { color: "FF94A3B8" } },
+            { text: String(extra), options: { bold: true, color: "FFB45309" } },
+            { text: " (Ex)", options: { color: "FFB45309", italic: true } },
+          );
+        }
+        cell.value = { richText };
+      };
       teachersReport.forEach((entry) => {
         const teacher = entry.teacher || {};
         const summary = entry.summary || {};
         const row = summarySheet.addRow([
           teacher.name || "Teacher",
           summary.assigned || 0,
-          summary.regular || 0,
-          summary.extra || 0,
+          null,
           summary.totalTaken || 0,
         ]);
-        ["assigned", "regular", "extra", "total"].forEach((key) => { totals[key] += Number(summary[key === "total" ? "totalTaken" : key] || 0); });
+        setRegularTakenCell(row.getCell(3), summary.regular, summary.extra);
         row.eachCell((cell, columnNumber) => {
           cell.font = { size: 10, bold: columnNumber > 1, color: { argb: metricFonts[columnNumber] || "FF1E293B" } };
           cell.alignment = { vertical: "middle", horizontal: columnNumber === 1 ? "left" : "center" };
@@ -3847,13 +3854,6 @@ export default function DashboardPage() {
           cell.border = { bottom: { style: "hair", color: { argb: "FFD5E0EC" } } };
         });
       });
-      const totalRow = summarySheet.addRow(["All Teachers", totals.assigned, totals.regular, totals.extra, totals.total]);
-      totalRow.eachCell((cell) => {
-        cell.font = { bold: true, size: 10, color: { argb: "FFFFFFFF" } };
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF17365D" } };
-        cell.border = { top: { style: "medium", color: { argb: "FF2563A6" } } };
-      });
-      summarySheet.autoFilter = { from: "A3", to: `E${Math.max(3, teachersReport.length + 3)}` };
       summarySheet.views = [{ state: "frozen", ySplit: 3 }];
 
       const detailSheet = workbook.addWorksheet("Class Breakdown");
@@ -3861,16 +3861,16 @@ export default function DashboardPage() {
         { header: "Teacher", key: "teacher", width: 30 },
         { header: "Class", key: "class", width: 16 },
         { header: "Assigned", key: "assigned", width: 14 },
-        { header: "Regular", key: "regular", width: 14 },
-        { header: "Extra", key: "extra", width: 14 },
+        { header: "Regular Taken", key: "regularTaken", width: 25 },
       ];
-      const detailHeader = detailSheet.addRow(["Teacher", "Class", "Assigned", "Regular", "Extra"]);
+      const detailHeader = detailSheet.addRow(["Teacher", "Class", "Assigned", "Regular Taken"]);
       styleHeader(detailHeader);
-      const detailFills = { 3: metricFills[2], 4: metricFills[3], 5: metricFills[4] };
+      const detailFills = { 3: metricFills[2], 4: metricFills[3] };
       teachersReport.forEach((entry) => {
         const teacherName = entry.teacher?.name || "Teacher";
         (entry.classes || []).forEach((item) => {
-          const row = detailSheet.addRow([teacherName, item.class, item.assigned || 0, item.regular || 0, item.extra || 0]);
+          const row = detailSheet.addRow([teacherName, item.class, item.assigned || 0, null]);
+          setRegularTakenCell(row.getCell(4), item.regular, item.extra);
           row.eachCell((cell, columnNumber) => {
             cell.font = { size: 10, bold: columnNumber > 2, color: { argb: metricFonts[columnNumber] || "FF1E293B" } };
             cell.alignment = { vertical: "middle", horizontal: columnNumber <= 2 ? "left" : "center" };
@@ -3880,7 +3880,6 @@ export default function DashboardPage() {
           });
         });
       });
-      detailSheet.autoFilter = { from: "A1", to: `E${Math.max(1, detailSheet.rowCount)}` };
       detailSheet.views = [{ state: "frozen", ySplit: 1 }];
 
       const buffer = await workbook.xlsx.writeBuffer();
@@ -5472,7 +5471,7 @@ export default function DashboardPage() {
                                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                                     {[
                                       { label: "Assigned periods", value: teacherAnalyticsAdjustedData.summary?.assigned || 0, style: "border-blue-100 bg-blue-50 text-blue-800" },
-                                      { label: "Regular taken", value: <><span className="text-emerald-800">{teacherAnalyticsAdjustedData.summary?.regular || 0}</span><span className="mx-1.5 text-gray-400">+</span><span className="font-black text-amber-700">{teacherAnalyticsAdjustedData.summary?.extra || 0}<span className="ml-1 text-xs font-normal text-amber-600">(Ex)</span></span></>, style: "border-emerald-100 bg-emerald-50 text-emerald-800" },
+                                      { label: "Regular taken", value: <><span className="text-emerald-800">{teacherAnalyticsAdjustedData.summary?.regular || 0}</span>{Number(teacherAnalyticsAdjustedData.summary?.extra || 0) > 0 && <><span className="mx-1.5 text-gray-400">+</span><span className="font-black text-amber-700">{teacherAnalyticsAdjustedData.summary.extra}<span className="ml-1 text-xs font-normal text-amber-600">(Ex)</span></span></>}</>, style: "border-emerald-100 bg-emerald-50 text-emerald-800" },
                                       { label: "Total taken", value: teacherAnalyticsAdjustedData.summary?.totalTaken || 0, style: "border-violet-100 bg-violet-50 text-violet-800" },
                                     ].map((item) => <div key={item.label} className={`rounded-xl border p-3 ${item.style}`}><p className="text-[9px] font-black uppercase tracking-wider opacity-70">{item.label}</p><p className="mt-1 text-2xl font-black">{item.value}</p></div>)}
                                   </div>
