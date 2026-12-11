@@ -718,6 +718,16 @@ export default function DashboardPage() {
   const [resolving, setResolving] = useState(false);
   const [weeklyReport, setWeeklyReport] = useState(null);
   const [adminActivityLog, setAdminActivityLog] = useState(null);
+  const [sessionDetailsClass, setSessionDetailsClass] = useState("");
+  const [sessionDetailsWeek, setSessionDetailsWeek] = useState(() => {
+    const [year, month, day] = getIstDateString().split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+    return date.toISOString().slice(0, 10);
+  });
+  const [sessionDetailsData, setSessionDetailsData] = useState({ timetable: [], sessionsByDay: [] });
+  const [sessionDetailsLoading, setSessionDetailsLoading] = useState(false);
+  const [sessionDetailsError, setSessionDetailsError] = useState("");
   const [batchReport, setBatchReport] = useState(null);
   const [batchReportSpan, setBatchReportSpan] = useState(null);
   const [batchAdvanced, setBatchAdvanced] = useState(false);
@@ -3537,6 +3547,53 @@ export default function DashboardPage() {
     }
   }
 
+  const shiftSessionDetailsWeek = (amount) => {
+    const date = new Date(`${sessionDetailsWeek}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + amount * 7);
+    setSessionDetailsWeek(date.toISOString().slice(0, 10));
+  };
+
+  useEffect(() => {
+    if (activeTab !== "reports" || reportType !== "session_details" || !sessionDetailsClass) return;
+    let cancelled = false;
+    const loadSessionDetails = async () => {
+      setSessionDetailsLoading(true);
+      setSessionDetailsError("");
+      setSessionDetailsData({ timetable: [], sessionsByDay: [] });
+      const start = new Date(`${sessionDetailsWeek}T00:00:00Z`);
+      try {
+        const [timetableResult, ...dailyResults] = await Promise.all([
+          getTimetable(sessionDetailsClass),
+          ...Array.from({ length: 5 * 7 }, (_, index) => {
+            const date = new Date(start);
+            date.setUTCDate(date.getUTCDate() + Math.floor(index / 7));
+            const period = `P${(index % 7) + 1}`;
+            return apiRequest(`/period-summary?class=${encodeURIComponent(sessionDetailsClass)}&period=${period}&date=${date.toISOString().slice(0, 10)}`);
+          })
+        ]);
+        if (cancelled) return;
+        const timetable = Array.isArray(timetableResult) ? timetableResult : (Array.isArray(timetableResult?.data) ? timetableResult.data : []);
+        const sessionsByDay = Array.from({ length: 5 }, (_, dayIndex) => {
+          const day = new Date(start);
+          day.setUTCDate(day.getUTCDate() + dayIndex);
+          const date = day.toISOString().slice(0, 10);
+          const sessions = dailyResults.slice(dayIndex * 7, dayIndex * 7 + 7).map((result) => result?.data || result).filter((session) => session?.period);
+          return { date, sessions };
+        });
+        setSessionDetailsData({ timetable, sessionsByDay });
+      } catch (err) {
+        if (!cancelled) {
+          setSessionDetailsData({ timetable: [], sessionsByDay: [] });
+          setSessionDetailsError("Could not load session details for this week.");
+        }
+      } finally {
+        if (!cancelled) setSessionDetailsLoading(false);
+      }
+    };
+    loadSessionDetails();
+    return () => { cancelled = true; };
+  }, [activeTab, reportType, sessionDetailsClass, sessionDetailsWeek]);
+
   const fetchSickLeaveOverview = async () => {
     setLoadingFeature(true);
     try {
@@ -4631,9 +4688,10 @@ export default function DashboardPage() {
                       <div className="h-px flex-1 bg-gray-100" />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-2 gap-3">
                       {[
                         { id: 'overview', label: 'Monitor', emoji: '📊', color: 'bg-emerald-50 border-emerald-100 text-emerald-700' },
+                        { id: 'session_details', label: 'Session Details', emoji: '🗓️', color: 'bg-cyan-50 border-cyan-100 text-cyan-700' },
                         { id: 'analysis', label: 'Analysis', emoji: '📈', color: 'bg-blue-50 border-blue-100 text-blue-700' },
                         ...(!isGuest ? [{ id: 'teacher_att', label: 'Staff Att.', emoji: '👔', color: 'bg-indigo-50 border-indigo-100 text-indigo-700' }] : []),
                         { id: 'namaz', label: 'Namaz', emoji: '🕌', color: 'bg-amber-50 border-amber-100 text-amber-700' },
@@ -4719,6 +4777,68 @@ export default function DashboardPage() {
                 )}
 
                 {reportType === "library" && <LibraryPanel />}
+
+                {reportType === "session_details" && (() => {
+                  const start = new Date(`${sessionDetailsWeek}T00:00:00Z`);
+                  const weekEnd = new Date(start);
+                  weekEnd.setUTCDate(weekEnd.getUTCDate() + 4);
+                  const dateLabel = (date) => new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short" }).format(new Date(`${date}T00:00:00Z`));
+                  const weekLabel = `${dateLabel(sessionDetailsWeek)} – ${dateLabel(weekEnd.toISOString().slice(0, 10))}`;
+                  const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+                  const rowsByWeekday = new Map(weekdays.map((_, index) => [index, sessionDetailsData.timetable.filter((row) => Number(row.weekday) === index)]));
+                  const sessionsByDate = new Map((sessionDetailsData.sessionsByDay || []).map((day) => [day.date, day.sessions]));
+                  return (
+                    <section className="space-y-5">
+                      <div className="rounded-3xl bg-gradient-to-r from-cyan-900 to-teal-800 p-6 text-white shadow-sm">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                          <div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-cyan-100">Weekly class register</p><h2 className="mt-1 text-xl font-black">Session Details</h2><p className="mt-1 text-xs text-white/70">See who took each scheduled session and its attendance record.</p></div>
+                          <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/10 p-2">
+                            <button onClick={() => shiftSessionDetailsWeek(-1)} className="rounded-xl px-3 py-2 text-sm font-black hover:bg-white/10" aria-label="Previous week">←</button>
+                            <span className="min-w-32 text-center text-xs font-black">{weekLabel}</span>
+                            <button onClick={() => shiftSessionDetailsWeek(1)} className="rounded-xl px-3 py-2 text-sm font-black hover:bg-white/10" aria-label="Next week">→</button>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+                        <label className="mb-2 block text-[10px] font-black uppercase tracking-widest text-gray-400">Select class</label>
+                        <select value={sessionDetailsClass} onChange={(event) => setSessionDetailsClass(event.target.value)} className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-bold text-gray-800 outline-none focus:border-cyan-500 sm:max-w-sm">
+                          <option value="">Choose a class</option>
+                          {classes.map((cls) => <option key={cls.id || cls.name || cls} value={cls.name || cls.class || cls.id}>{cls.name || cls.class || cls}</option>)}
+                        </select>
+                      </div>
+                      {sessionDetailsError && <p className="rounded-xl bg-red-50 p-4 text-sm font-bold text-red-600">{sessionDetailsError}</p>}
+                      {!sessionDetailsClass ? <div className="rounded-2xl border border-dashed border-gray-200 bg-white py-12 text-center text-sm font-semibold text-gray-400">Select a class to view its sessions.</div>
+                        : sessionDetailsLoading ? <div className="rounded-2xl border border-gray-100 bg-white py-12 text-center text-sm font-bold text-gray-400">Loading weekly sessions…</div>
+                          : <div className="space-y-4">{weekdays.map((dayName, dayIndex) => {
+                            const dayDate = new Date(start);
+                            dayDate.setUTCDate(dayDate.getUTCDate() + dayIndex);
+                            const date = dayDate.toISOString().slice(0, 10);
+                            const timetable = rowsByWeekday.get(dayIndex) || [];
+                            const records = sessionsByDate.get(date) || [];
+                            const hasScheduled = timetable.length > 0;
+                            return <div key={date} className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                              <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50/80 px-4 py-3"><h3 className="text-xs font-black uppercase tracking-wider text-gray-800">{dayName}</h3><span className="text-[10px] font-bold text-gray-400">{dateLabel(date)}</span></div>
+                              {!hasScheduled ? <p className="px-4 py-5 text-xs font-semibold text-gray-400">No scheduled classes.</p> : <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 xl:grid-cols-3">{timetable.sort((a, b) => String(a.period).localeCompare(String(b.period), undefined, { numeric: true })).map((period) => {
+                                const session = records.find((record) => String(record.period).toUpperCase() === String(period.period).toUpperCase());
+                                const marked = !!session?.isTaken;
+                                const actualTeacher = session?.actualTeacher;
+                                const scheduledTeacher = period.teacher;
+                                const activeTeacherName = (marked ? actualTeacher : scheduledTeacher) || scheduledTeacher;
+                                const activeTeacherCode = marked && actualTeacher && actualTeacher !== scheduledTeacher
+                                  ? teachers.find((teacher) => teacher.name === actualTeacher)?.teacher_code
+                                  : teachers.find((teacher) => String(teacher.id) === String(period.teacherId))?.teacher_code;
+                                return <article key={period.period} className={`rounded-xl border p-3 ${marked ? "border-emerald-100 bg-emerald-50/50" : "border-gray-100 bg-gray-50/60"}`}>
+                                  <div className="flex items-start justify-between gap-2"><div><p className="text-[9px] font-black uppercase tracking-widest text-gray-400">{period.period}</p><p className="mt-0.5 text-xs font-black text-gray-800">{period.subject || "Scheduled session"}</p></div><span className={`rounded-lg px-2 py-1 text-[8px] font-black uppercase tracking-wider ${marked ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>{marked ? "Recorded" : "Not marked"}</span></div>
+                                  <p className="mt-2 text-[10px] font-semibold text-gray-600">{marked ? "Taken by" : "Scheduled"}: <span className="font-black text-gray-800">{activeTeacherName || "Teacher unavailable"}</span>{activeTeacherCode && <span className="ml-1 rounded bg-white px-1.5 py-0.5 font-mono text-[9px] font-black text-cyan-800">{activeTeacherCode}</span>}</p>
+                                  {session?.isSubstitute && <p className="mt-1 text-[9px] font-bold text-amber-700">Substitute session</p>}
+                                  {marked && <p className="mt-1 text-[9px] font-semibold text-gray-500">{session.counts?.present || 0} present · {session.counts?.absent || 0} absent</p>}
+                                </article>;
+                              })}</div>}
+                            </div>;
+                          })}</div>}
+                    </section>
+                  );
+                })()}
 
                 {reportType === "syllabus" && (
                   <div className="space-y-6">
