@@ -790,6 +790,8 @@ export default function DashboardPage() {
   const [teacherAnalyticsData, setTeacherAnalyticsData] = useState(null);
   const [teacherAnalyticsLoading, setTeacherAnalyticsLoading] = useState(false);
   const [teacherAnalyticsError, setTeacherAnalyticsError] = useState("");
+  const [teacherAnalyticsExportLoading, setTeacherAnalyticsExportLoading] = useState(false);
+  const [teacherAnalyticsExportError, setTeacherAnalyticsExportError] = useState("");
   const [batchReport, setBatchReport] = useState(null);
   const [batchReportSpan, setBatchReportSpan] = useState(null);
   const [batchAdvanced, setBatchAdvanced] = useState(false);
@@ -3617,6 +3619,129 @@ export default function DashboardPage() {
     }
   }
 
+  async function downloadAllTeacherAnalyticsExcel() {
+    setTeacherAnalyticsExportLoading(true);
+    setTeacherAnalyticsExportError("");
+    try {
+      const params = new URLSearchParams({ fromDate: teacherAnalyticsFromDate, toDate: teacherAnalyticsToDate });
+      const response = await apiRequest(`/teacher-session-analytics/all?${params.toString()}`);
+      const report = response?.teachers ? response : response?.data;
+      if (report?.success === false || !Array.isArray(report?.teachers)) {
+        throw new Error(report?.message || "Could not create the teacher report.");
+      }
+
+      const ExcelJS = await import("exceljs");
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = "Attendance Console";
+      workbook.subject = "Teacher session overview";
+      const teachersReport = report.teachers;
+      const summarySheet = workbook.addWorksheet("Teacher Summary");
+      summarySheet.columns = [
+        { header: "Teacher", key: "teacher", width: 30 },
+        { header: "Assigned Periods", key: "assigned", width: 18 },
+        { header: "Regular Classes", key: "regular", width: 18 },
+        { header: "Missed Classes", key: "missed", width: 17 },
+        { header: "Extra Classes", key: "extra", width: 16 },
+        { header: "Total Taken", key: "total", width: 15 },
+      ];
+      summarySheet.mergeCells("A1:F1");
+      summarySheet.getCell("A1").value = "Teacher Session Overview";
+      summarySheet.getCell("A1").font = { name: "Aptos Display", size: 16, bold: true, color: { argb: "FFFFFFFF" } };
+      summarySheet.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF243B64" } };
+      summarySheet.getCell("A1").alignment = { vertical: "middle" };
+      summarySheet.getRow(1).height = 30;
+      summarySheet.mergeCells("A2:F2");
+      summarySheet.getCell("A2").value = `${teacherAnalyticsFromDate} to ${teacherAnalyticsToDate}`;
+      summarySheet.getCell("A2").font = { size: 10, color: { argb: "FF64748B" }, italic: true };
+      const summaryHeader = summarySheet.addRow(["Teacher", "Assigned Periods", "Regular Classes", "Missed Classes", "Extra Classes", "Total Taken"]);
+      summaryHeader.height = 24;
+
+      const metricFills = {
+        2: "FFEAF1FF",
+        3: "FFE8F7EF",
+        4: "FFFFECEC",
+        5: "FFFFF5DF",
+        6: "FFF1EAFE",
+      };
+      const styleHeader = (row) => row.eachCell((cell) => {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF334155" } };
+        cell.font = { bold: true, size: 10, color: { argb: "FFFFFFFF" } };
+        cell.alignment = { vertical: "middle", horizontal: cell.col === 1 ? "left" : "center" };
+        cell.border = { bottom: { style: "thin", color: { argb: "FFCBD5E1" } } };
+      });
+      styleHeader(summaryHeader);
+
+      const totals = { assigned: 0, regular: 0, missed: 0, extra: 0, total: 0 };
+      teachersReport.forEach((entry) => {
+        const teacher = entry.teacher || {};
+        const summary = entry.summary || {};
+        const row = summarySheet.addRow([
+          `${teacher.name || "Teacher"}${teacher.code ? ` (${teacher.code})` : ""}`,
+          summary.assigned || 0,
+          summary.regular || 0,
+          summary.missed || 0,
+          summary.extra || 0,
+          summary.totalTaken || 0,
+        ]);
+        ["assigned", "regular", "missed", "extra", "total"].forEach((key) => { totals[key] += Number(summary[key === "total" ? "totalTaken" : key] || 0); });
+        row.eachCell((cell) => {
+          cell.font = { size: 10, color: { argb: "FF1E293B" } };
+          cell.alignment = { vertical: "middle", horizontal: cell.col === 1 ? "left" : "center" };
+          if (metricFills[cell.col]) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: metricFills[cell.col] } };
+          cell.border = { bottom: { style: "hair", color: { argb: "FFE2E8F0" } } };
+        });
+      });
+      const totalRow = summarySheet.addRow(["All Teachers", totals.assigned, totals.regular, totals.missed, totals.extra, totals.total]);
+      totalRow.eachCell((cell) => {
+        cell.font = { bold: true, size: 10, color: { argb: "FF0F172A" } };
+        cell.border = { top: { style: "thin", color: { argb: "FF94A3B8" } } };
+        if (metricFills[cell.col]) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: metricFills[cell.col] } };
+      });
+      summarySheet.autoFilter = { from: "A3", to: `F${Math.max(3, teachersReport.length + 3)}` };
+      summarySheet.views = [{ state: "frozen", ySplit: 3 }];
+
+      const detailSheet = workbook.addWorksheet("Class Breakdown");
+      detailSheet.columns = [
+        { header: "Teacher", key: "teacher", width: 30 },
+        { header: "Class", key: "class", width: 16 },
+        { header: "Assigned", key: "assigned", width: 14 },
+        { header: "Regular", key: "regular", width: 14 },
+        { header: "Missed", key: "missed", width: 14 },
+        { header: "Extra", key: "extra", width: 14 },
+      ];
+      const detailHeader = detailSheet.addRow(["Teacher", "Class", "Assigned", "Regular", "Missed", "Extra"]);
+      styleHeader(detailHeader);
+      const detailFills = { 3: metricFills[2], 4: metricFills[3], 5: metricFills[4], 6: metricFills[5] };
+      teachersReport.forEach((entry) => {
+        const teacherName = entry.teacher?.name || "Teacher";
+        (entry.classes || []).forEach((item) => {
+          const row = detailSheet.addRow([teacherName, item.class, item.assigned || 0, item.regular || 0, item.missed || 0, item.extra || 0]);
+          row.eachCell((cell) => {
+            cell.font = { size: 10, color: { argb: "FF1E293B" } };
+            cell.alignment = { vertical: "middle", horizontal: cell.col <= 2 ? "left" : "center" };
+            if (detailFills[cell.col]) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: detailFills[cell.col] } };
+            cell.border = { bottom: { style: "hair", color: { argb: "FFE2E8F0" } } };
+          });
+        });
+      });
+      detailSheet.autoFilter = { from: "A1", to: `F${Math.max(1, detailSheet.rowCount)}` };
+      detailSheet.views = [{ state: "frozen", ySplit: 1 }];
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `teacher_session_overview_${teacherAnalyticsFromDate}_${teacherAnalyticsToDate}.xlsx`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setTeacherAnalyticsExportError(err.message || "Could not download the Excel report.");
+    } finally {
+      setTeacherAnalyticsExportLoading(false);
+    }
+  }
+
   const exportToExcel = async () => {
     if (digitalRegisterData.length === 0) return;
     try {
@@ -5128,7 +5253,6 @@ export default function DashboardPage() {
                       <div className="overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-sm">
                         <div className="border-b border-violet-100 bg-gradient-to-r from-violet-950 to-indigo-900 px-4 py-4 text-white sm:px-5">
                           <h3 className="text-sm font-black sm:text-base">Teacher Overview</h3>
-                          <p className="mt-1 text-[10px] text-violet-100/80 sm:text-xs">A separate date range report for assigned, taken, missed, and extra classes.</p>
                         </div>
                         <div className="space-y-4 p-4 sm:p-5">
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -5145,25 +5269,29 @@ export default function DashboardPage() {
                               <input type="date" value={teacherAnalyticsToDate} min={teacherAnalyticsFromDate || undefined} max={getIstDateString()} onChange={(event) => setTeacherAnalyticsToDate(event.target.value)} className="mt-1.5 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-bold normal-case tracking-normal text-gray-800 outline-none focus:border-violet-400" />
                             </label>
                           </div>
-                          <p className="text-[10px] leading-relaxed text-gray-400">Assigned periods are calculated from the timetable for the selected dates (Fridays excluded). Taken counts regular class sessions recorded under this teacher, including substitute periods. Missed counts assigned timetable periods without a record for this teacher. Extra classes are counted separately.</p>
+                          <div className="flex justify-end">
+                            <button onClick={downloadAllTeacherAnalyticsExcel} disabled={teacherAnalyticsExportLoading || !teacherAnalyticsFromDate || !teacherAnalyticsToDate} className="inline-flex items-center gap-2 rounded-xl bg-violet-700 px-4 py-2.5 text-xs font-black text-white transition-colors hover:bg-violet-800 disabled:cursor-wait disabled:opacity-60">
+                              {teacherAnalyticsExportLoading ? "Preparing…" : "Download Excel"}
+                            </button>
+                          </div>
+                          {teacherAnalyticsExportError && <p className="text-xs font-semibold text-red-600">{teacherAnalyticsExportError}</p>}
                           {!teacherAnalyticsId ? <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 py-8 text-center text-xs font-semibold text-gray-400">Choose a teacher to see their overview.</div>
                             : teacherAnalyticsLoading ? <div className="rounded-xl bg-violet-50 py-8 text-center text-xs font-bold text-violet-500">Loading teacher overview…</div>
                               : teacherAnalyticsError ? <div className="rounded-xl bg-red-50 p-4 text-xs font-bold text-red-600">{teacherAnalyticsError}</div>
                                 : teacherAnalyticsData && <div className="space-y-4">
                                   <p className="text-xs font-black text-gray-700">{teacherAnalyticsData.teacher?.name}{teacherAnalyticsData.teacher?.code ? <span className="ml-2 font-bold text-gray-400">{teacherAnalyticsData.teacher.code}</span> : null}</p>
-                                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+                                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                                     {[
                                       { label: "Assigned periods", value: teacherAnalyticsData.summary?.assigned || 0, style: "border-blue-100 bg-blue-50 text-blue-800" },
-                                      { label: "Classes taken", value: teacherAnalyticsData.summary?.taken || 0, style: "border-emerald-100 bg-emerald-50 text-emerald-800" },
-                                      { label: "Missed classes", value: teacherAnalyticsData.summary?.missed || 0, style: "border-rose-100 bg-rose-50 text-rose-800" },
+                                      { label: "Regular classes", value: teacherAnalyticsData.summary?.regular || 0, style: "border-emerald-100 bg-emerald-50 text-emerald-800" },
                                       { label: "Extra classes", value: teacherAnalyticsData.summary?.extra || 0, style: "border-amber-100 bg-amber-50 text-amber-800" },
-                                      { label: "Teaching rate", value: `${teacherAnalyticsData.summary?.teachingRate || 0}%`, style: "border-violet-100 bg-violet-50 text-violet-800" },
+                                      { label: "Total taken", value: teacherAnalyticsData.summary?.totalTaken || 0, style: "border-violet-100 bg-violet-50 text-violet-800" },
                                     ].map((item) => <div key={item.label} className={`rounded-xl border p-3 ${item.style}`}><p className="text-[9px] font-black uppercase tracking-wider opacity-70">{item.label}</p><p className="mt-1 text-2xl font-black">{item.value}</p></div>)}
                                   </div>
                                   <div className="overflow-x-auto rounded-xl border border-gray-100">
                                     <table className="w-full min-w-[540px] text-left text-xs">
-                                      <thead className="bg-gray-50 text-[9px] font-black uppercase tracking-wider text-gray-400"><tr><th className="px-3 py-2.5">Rank</th><th className="px-3 py-2.5">Class</th><th className="px-3 py-2.5 text-right">Assigned</th><th className="px-3 py-2.5 text-right">Taken</th><th className="px-3 py-2.5 text-right">Missed</th><th className="px-3 py-2.5 text-right">Extra</th></tr></thead>
-                                      <tbody>{(teacherAnalyticsData.classes || []).length ? teacherAnalyticsData.classes.map((item, index) => <tr key={item.class} className="border-t border-gray-50"><td className="px-3 py-2.5 font-bold text-gray-400">{index + 1}</td><td className="px-3 py-2.5 font-black text-gray-800">{item.class}</td><td className="px-3 py-2.5 text-right font-semibold text-blue-700">{item.assigned}</td><td className="px-3 py-2.5 text-right font-semibold text-emerald-700">{item.taken}</td><td className="px-3 py-2.5 text-right font-semibold text-rose-700">{item.missed}</td><td className="px-3 py-2.5 text-right font-semibold text-amber-700">{item.extra}</td></tr>) : <tr><td colSpan={6} className="px-3 py-6 text-center font-semibold text-gray-400">No timetable assignments or extra classes in this date range.</td></tr>}</tbody>
+                                      <thead className="bg-gray-50 text-[9px] font-black uppercase tracking-wider text-gray-400"><tr><th className="px-3 py-2.5">Rank</th><th className="px-3 py-2.5">Class</th><th className="px-3 py-2.5 text-right">Assigned</th><th className="px-3 py-2.5 text-right">Regular</th><th className="px-3 py-2.5 text-right">Missed</th><th className="px-3 py-2.5 text-right">Extra</th></tr></thead>
+                                      <tbody>{(teacherAnalyticsData.classes || []).length ? teacherAnalyticsData.classes.map((item, index) => <tr key={item.class} className="border-t border-gray-50"><td className="px-3 py-2.5 font-bold text-gray-400">{index + 1}</td><td className="px-3 py-2.5 font-black text-gray-800">{item.class}</td><td className="px-3 py-2.5 text-right font-semibold text-blue-700">{item.assigned}</td><td className="px-3 py-2.5 text-right font-semibold text-emerald-700">{item.regular}</td><td className="px-3 py-2.5 text-right font-semibold text-rose-700">{item.missed}</td><td className="px-3 py-2.5 text-right font-semibold text-amber-700">{item.extra}</td></tr>) : <tr><td colSpan={6} className="px-3 py-6 text-center font-semibold text-gray-400">No timetable assignments or extra classes in this date range.</td></tr>}</tbody>
                                     </table>
                                   </div>
                                 </div>}

@@ -1336,6 +1336,19 @@ app.get('/teacher-session-analytics', authenticateToken, async (req, res) => {
     }
 });
 
+app.get('/teacher-session-analytics/all', authenticateToken, async (req, res) => {
+    try {
+        const result = await callPython({
+            action: "get_all_teacher_session_analytics",
+            fromDate: req.query.fromDate,
+            toDate: req.query.toDate
+        });
+        res.json(result);
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
 app.get('/daily-report', authenticateToken, async (req, res) => {
     try {
         const result = await callPython({ action: "get_daily_report", date: req.query.date });
